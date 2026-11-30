@@ -19,26 +19,44 @@
 import Foundation
 
 public final class ServiceAddress: NSObject, Sendable {
-    @objc public let host: String
-    @objc public let port: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let host: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let port: String
 
-    @objc public var stringValue: String {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public var stringValue: String {
         let h = host.isIP6Address ? "[\(host)]" : host
         return port.isEmpty ? h : "\(h):\(port)"
     }
 
     public override var description: String { return stringValue }
 
-    @objc public init(host: String, port: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public init(host: String, port: String) {
         self.host = trimmingSquareBrackets(host)
         self.port = port
     }
 
-    @objc public convenience init(host: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public convenience init(host: String) {
         self.init(host: host, port: "")
     }
 
-    @objc(initWithString:) public convenience init(_ string: String) {
+    #if canImport(ObjectiveC)
+    @objc(initWithString:)
+    #endif
+    public convenience init(_ string: String) {
         let address = beforeSemicolon(string)
         if trimmingSquareBrackets(address).isIP6Address {
             self.init(host: address)
@@ -48,9 +66,7 @@ public final class ServiceAddress: NSObject, Sendable {
             self.init(host: address)
         }
     }
-}
 
-extension ServiceAddress {
     public override func isEqual(_ object: Any?) -> Bool {
         guard let address = object as? ServiceAddress else { return false }
         return isEqual(to: address)
@@ -62,7 +78,9 @@ extension ServiceAddress {
         hasher.combine(port)
         return hasher.finalize()
     }
+}
 
+extension ServiceAddress {
     private func isEqual(to address: ServiceAddress) -> Bool {
         return host == address.host && port == address.port
     }

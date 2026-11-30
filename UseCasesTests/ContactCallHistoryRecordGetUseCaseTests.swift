@@ -26,7 +26,7 @@ final class ContactCallHistoryRecordGetUseCaseTests: XCTestCase {
         let record = CallHistoryRecordTestFactory().makeRecord(number: 1)
         let contact = MatchedContact(uri: record.uri)
         let didUpdate = expectation(description: "Calls update on output")
-        let output = ContactCallHistoryRecordGetUseCaseOutputSpy(callback: didUpdate.fulfill)
+        let output = ContactCallHistoryRecordGetUseCaseOutputSpy(callback: { didUpdate.fulfill() })
         let sut = ContactCallHistoryRecordGetUseCase(
             factory: FallingBackMatchedContactFactory(matching: ContactMatchingStub([record.uri: contact])),
             output: output

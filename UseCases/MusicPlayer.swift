@@ -18,7 +18,10 @@
 
 import Foundation
 
-@objc public protocol MusicPlayer {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol MusicPlayer: AnyObject {
     func pause()
     func resume()
 }

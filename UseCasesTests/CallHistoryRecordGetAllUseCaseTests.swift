@@ -28,7 +28,7 @@ final class CallHistoryRecordGetAllUseCaseTests: XCTestCase {
         history.add(factory.makeRecord(number: 1))
         history.add(factory.makeRecord(number: 2))
         let didCallUpdate = expectation(description: "Calls update on output")
-        let output = CallHistoryRecordGetAllUseCaseOutputSpy(callback: didCallUpdate.fulfill)
+        let output = CallHistoryRecordGetAllUseCaseOutputSpy(callback: { didCallUpdate.fulfill() })
         let sut = CallHistoryRecordGetAllUseCase(history: history, output: output)
 
         sut.execute()

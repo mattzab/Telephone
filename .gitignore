@@ -11,3 +11,10 @@ ThirdParty/LibreSSL/*
 !ThirdParty/LibreSSL/patches
 ThirdParty/PJSIP/*
 !ThirdParty/PJSIP/patches
+
+# Linux (Swift Package Manager) build artifacts
+.build/
+.build-thirdparty/
+.swiftpm/
+ThirdParty/PJSIP-Linux/
+Package.resolved

@@ -18,6 +18,9 @@
 
 import Foundation
 
-@objc public protocol UseCase {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol UseCase: AnyObject {
     func execute()
 }

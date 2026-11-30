@@ -19,15 +19,36 @@
 import Foundation
 
 public final class URI: NSObject, Sendable {
-    @objc public let user: String
-    @objc public let address: ServiceAddress
-    @objc public let displayName: String
-    @objc public let transport: Transport
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let user: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let address: ServiceAddress
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let displayName: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let transport: Transport
 
-    @objc public var host: String { return address.host }
-    @objc public var port: String { return address.port }
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public var host: String { return address.host }
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public var port: String { return address.port }
 
-    @objc public var stringValue: String {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public var stringValue: String {
         var a = user.isEmpty ? "\(address)" : "\(user)@\(address)"
         if transport == .tcp || transport == .tls {
             a.append(";transport=\(transport.stringValue)")
@@ -37,40 +58,78 @@ public final class URI: NSObject, Sendable {
 
     public override var description: String { return stringValue }
 
-    @objc public init(user: String, address: ServiceAddress, displayName: String, transport: Transport = .udp) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public init(user: String, address: ServiceAddress, displayName: String, transport: Transport = .udp) {
         self.user = user
         self.address = address
         self.displayName = displayName
         self.transport = transport
     }
 
-    @objc public convenience init(user: String, host: String, displayName: String, transport: Transport = .udp) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public convenience init(user: String, host: String, displayName: String, transport: Transport = .udp) {
         self.init(user: user, address: ServiceAddress(host: host), displayName: displayName, transport: transport)
     }
 
-    @objc public convenience init(address: ServiceAddress, transport: Transport = .udp) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public convenience init(address: ServiceAddress, transport: Transport = .udp) {
         self.init(user: "", address: address, displayName: "", transport: transport)
     }
 
-    @objc public convenience init(host: String, port: String, transport: Transport = .udp) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public convenience init(host: String, port: String, transport: Transport = .udp) {
         self.init(address: ServiceAddress(host: host, port: port), transport: transport)
     }
 
-    @objc public convenience init(host: String, transport: Transport = .udp) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public convenience init(host: String, transport: Transport = .udp) {
         self.init(address: ServiceAddress(host: host), transport: transport)
     }
 
-    @objc(URIWithHost:port:transport:) public class func uri(host: String, port: String, transport: Transport) -> URI {
+    #if canImport(ObjectiveC)
+    @objc(URIWithHost:port:transport:)
+    #endif
+    public class func uri(host: String, port: String, transport: Transport) -> URI {
         return URI(host: host, port: port, transport: transport)
     }
 
-    @objc(URIWithHost:transport:) public class func uri(host: String, transport: Transport) -> URI {
+    #if canImport(ObjectiveC)
+    @objc(URIWithHost:transport:)
+    #endif
+    public class func uri(host: String, transport: Transport) -> URI {
         return URI(host: host, transport: transport)
+    }
+
+    public override func isEqual(_ object: Any?) -> Bool {
+        guard let uri = object as? URI else { return false }
+        return isEqual(to: uri)
+    }
+
+    public override var hash: Int {
+        var hasher = Hasher()
+        hasher.combine(user)
+        hasher.combine(address)
+        hasher.combine(displayName)
+        hasher.combine(transport)
+        return hasher.finalize()
     }
 }
 
 public extension URI {
-    @objc(initWithString:) convenience init?(_ string: String) {
+    #if canImport(ObjectiveC)
+    @objc(initWithString:)
+    #endif
+    convenience init?(_ string: String) {
         if let regex = try? NSRegularExpression(pattern: pattern),
             let match = regex.firstMatch(in: string, range: NSRange(string.startIndex..<string.endIndex, in: string)) {
             let host = substring(for: match.range(at: 4), in: string)
@@ -90,20 +149,6 @@ public extension URI {
 }
 
 extension URI {
-    public override func isEqual(_ object: Any?) -> Bool {
-        guard let uri = object as? URI else { return false }
-        return isEqual(to: uri)
-    }
-
-    public override var hash: Int {
-        var hasher = Hasher()
-        hasher.combine(user)
-        hasher.combine(address)
-        hasher.combine(displayName)
-        hasher.combine(transport)
-        return hasher.finalize()
-    }
-
     private func isEqual(to uri: URI) -> Bool {
         return user == uri.user && address == uri.address && displayName == uri.displayName && transport == uri.transport
     }

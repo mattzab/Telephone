@@ -22,8 +22,10 @@ public extension NSString {
 
     /// A Boolean value indicating whether the receiver is a telephone number, e.g. it consists of contiguous digits
     /// with an optional leading plus character.
+    #if canImport(ObjectiveC)
     @objc(ak_isTelephoneNumber)
+    #endif
     var isTelephoneNumber: Bool {
-        return NSPredicate(format: "SELF MATCHES '\\\\+?\\\\d+'").evaluate(with: self)
+        return (self as String).range(of: #"\A\+?\d+\z"#, options: .regularExpression) != nil
     }
 }

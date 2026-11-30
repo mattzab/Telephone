@@ -18,7 +18,10 @@
 
 import Foundation
 
-@objc public protocol Call: Sendable {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol Call: AnyObject, Sendable {
     var account: Account { get }
     var remote: URI { get }
     var date: Date  { get }

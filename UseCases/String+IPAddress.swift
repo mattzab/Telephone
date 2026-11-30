@@ -19,17 +19,23 @@
 import Foundation
 
 public extension NSString {
+    #if canImport(ObjectiveC)
     @objc(ak_isIPAddress)
+    #endif
     var isIPAddress: Bool {
         return isIP4Address || isIP6Address
     }
 
+    #if canImport(ObjectiveC)
     @objc(ak_isIP4Address)
+    #endif
     var isIP4Address: Bool {
         return range(of: "^\(ip4Regex)$", options: .regularExpression).location != NSNotFound
     }
 
+    #if canImport(ObjectiveC)
     @objc(ak_isIP6Address)
+    #endif
     var isIP6Address: Bool {
         return range(of: "^\(ip6Components.joined())$", options: .regularExpression).location != NSNotFound
     }

@@ -42,6 +42,9 @@ extension ConditionalRingtonePlaybackUseCase: RingtonePlaybackUseCase {
     }
 }
 
-@objc public protocol ConditionalRingtonePlaybackUseCaseDelegate {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol ConditionalRingtonePlaybackUseCaseDelegate: AnyObject {
     func playbackCanStop(_ playback: ConditionalRingtonePlaybackUseCase) -> Bool
 }

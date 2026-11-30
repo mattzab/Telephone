@@ -56,7 +56,7 @@ final class CallHistoryCallEventTargetTests: XCTestCase {
         let sut = CallHistoryCallEventTarget(
             histories: histories,
             factory: CallHistoryRecordAddUseCaseFactorySpy(
-                add: UseCaseSpy(callBack: didCallExecute.fulfill), makeCallback: { _, _, _ in }
+                add: UseCaseSpy(callBack: { didCallExecute.fulfill() }), makeCallback: { _, _, _ in }
             )
         )
         let call = makeCall(account: SimpleAccount(uuid: "any-id", domain: "any-domain"))

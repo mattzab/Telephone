@@ -18,10 +18,22 @@
 
 import Foundation
 
-@objc public enum Transport: Int, Sendable {
-    @objc(TransportUDP) case udp
-    @objc(TransportTCP) case tcp
-    @objc(TransportTLS) case tls
+#if canImport(ObjectiveC)
+@objc
+#endif
+public enum Transport: Int, Sendable {
+    #if canImport(ObjectiveC)
+    @objc(TransportUDP)
+    #endif
+    case udp
+    #if canImport(ObjectiveC)
+    @objc(TransportTCP)
+    #endif
+    case tcp
+    #if canImport(ObjectiveC)
+    @objc(TransportTLS)
+    #endif
+    case tls
 
     var stringValue: String {
         switch self {

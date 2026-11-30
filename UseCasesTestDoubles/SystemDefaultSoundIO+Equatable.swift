@@ -19,13 +19,25 @@
 import DomainTestDoubles
 import UseCases
 
-extension SystemDefaultingSoundIO: @retroactive Equatable {
+#if SWIFT_PACKAGE
+extension SystemDefaultingSoundIO: Equatable {}
+#else
+extension SystemDefaultingSoundIO: @retroactive Equatable {}
+#endif
+
+extension SystemDefaultingSoundIO {
     public static func == (lhs: SystemDefaultingSoundIO, rhs: SystemDefaultingSoundIO) -> Bool {
         return lhs.input == rhs.input && lhs.output == rhs.output && lhs.ringtoneOutput == rhs.ringtoneOutput
     }
 }
 
-extension SystemDefaultingSoundIO.Item: @retroactive Equatable {
+#if SWIFT_PACKAGE
+extension SystemDefaultingSoundIO.Item: Equatable {}
+#else
+extension SystemDefaultingSoundIO.Item: @retroactive Equatable {}
+#endif
+
+extension SystemDefaultingSoundIO.Item {
     public static func ==(lhs: SystemDefaultingSoundIO.Item, rhs: SystemDefaultingSoundIO.Item) -> Bool {
         switch (lhs, rhs) {
         case (.systemDefault, .systemDefault):

@@ -33,7 +33,10 @@ public final class SettingsFake {
 }
 
 extension SettingsFake: KeyValueSettings {
-    @objc public subscript(key: String) -> String? {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public subscript(key: String) -> String? {
         get {
             return string(forKey: key)
         }
@@ -42,31 +45,52 @@ extension SettingsFake: KeyValueSettings {
         }
     }
 
-    @objc public func string(forKey key: String) -> String? {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func string(forKey key: String) -> String? {
         return dictionary[key] as? String
     }
 
-    @objc public func set(_ value: Bool, forKey key: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func set(_ value: Bool, forKey key: String) {
         dictionary[key] = value
     }
 
-    @objc public func bool(forKey key: String) -> Bool {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func bool(forKey key: String) -> Bool {
         return dictionary[key] as? Bool ?? false
     }
 
-    @objc public func set(_ value: Int, forKey key: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func set(_ value: Int, forKey key: String) {
         dictionary[key] = value
     }
 
-    @objc public func integer(forKey key: String) -> Int {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func integer(forKey key: String) -> Int {
         return dictionary[key] as? Int ?? 0
     }
 
-    @objc public func set(_ array: [Any], forKey key: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func set(_ array: [Any], forKey key: String) {
         dictionary[key] = array
     }
 
-    @objc public func array(forKey key: String) -> [Any]? {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func array(forKey key: String) -> [Any]? {
         return dictionary[key] as? [Any]
     }
 
@@ -74,7 +98,10 @@ extension SettingsFake: KeyValueSettings {
         return dictionary[key] != nil
     }
 
-    @objc public func register(defaults: [String : Any]) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func register(defaults: [String : Any]) {
         for (key, value) in defaults {
             registered[key] = value
             if dictionary[key] == nil {
