@@ -26,7 +26,7 @@ struct Options {
     var autoAnswerDelay: Double?
     var callOnStart: String?
     var hangUpAfter: Double?
-    var logLevel: UInt32 = 3
+    var logLevel: UInt32 = 4
     var consoleLogLevel: UInt32 = 0
 
     static func parse(_ arguments: [String]) -> Options {
@@ -47,7 +47,7 @@ struct Options {
             case "--config-dir":
                 if let dir = iterator.next() { setenv("TELEPHONE_CONFIG_DIR", dir, 1) }
             case "--log-level":
-                options.logLevel = iterator.next().flatMap(UInt32.init) ?? 3
+                options.logLevel = iterator.next().flatMap(UInt32.init) ?? 4
             case "--verbose":
                 options.consoleLogLevel = 4
             case "--version":
@@ -63,8 +63,8 @@ struct Options {
                   --call URI         Place a call after starting
                   --auto-answer      Answer incoming calls automatically after one second
                   --hang-up-after S  Hang up outgoing calls S seconds after they are answered
-                  --log-level N      PJSIP log file level (default 3)
-                  --verbose          Print PJSIP log to the console
+                  --log-level N      PJSIP log file level, 1-6 (default 4: includes SIP messages)
+                  --verbose          Also print the PJSIP log, with SIP messages, to stderr
                   --version          Print the version
                 """)
                 exit(0)

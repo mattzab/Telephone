@@ -83,9 +83,15 @@ public final class SIPCall: @unchecked Sendable {
 
     // MARK: Actions
 
+    /// Why the last answer or hang-up attempt failed, shown in the call window instead of the status.
+    public private(set) var failureText: String?
+
     public func answer() {
         guard isRinging else { return }
-        report(tsip_call_answer(identifier, 200), "answer")
+        let status = tsip_call_answer(identifier, 200)
+        if status != TSIP_SUCCESS {
+            fail(SIPError(status, "Could not answer"))
+        }
     }
 
     public func hangUp() {
@@ -126,8 +132,15 @@ public final class SIPCall: @unchecked Sendable {
 
     private func report(_ status: Int32, _ action: String) {
         if status != TSIP_SUCCESS {
-            print("\(SIPError(status, "Could not \(action)"))")
+            fail(SIPError(status, "Could not \(action)"))
         }
+    }
+
+    private func fail(_ error: SIPError) {
+        tsip_log(1, error.message)
+        FileHandle.standardError.write(Data("Telephone: \(error.message)\n".utf8))
+        failureText = error.message
+        notify()
     }
 
     // MARK: Events
@@ -152,6 +165,9 @@ public final class SIPCall: @unchecked Sendable {
 
     /// A short status line for the call window.
     public var statusText: String {
+        if let failureText, state != .disconnected, state != .confirmed {
+            return failureText
+        }
         switch state {
         case .null, .calling:
             return "Calling…"

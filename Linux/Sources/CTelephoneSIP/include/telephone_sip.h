@@ -145,6 +145,9 @@ unsigned tsip_local_port(void);
 /// Writes a human readable description of a pj_status_t into buffer.
 void tsip_error_string(int status, char *buffer, size_t size);
 
+/// Writes a line to the PJSIP log (file and, with --verbose, stderr) at the given level (1 = error ... 5 = trace).
+void tsip_log(int level, const char *message);
+
 int tsip_account_add(const tsip_account_config *config, int *account_id);
 /// Adds an account for direct IP calls (sip:user@this-host) without registration.
 int tsip_account_add_local(int *account_id);

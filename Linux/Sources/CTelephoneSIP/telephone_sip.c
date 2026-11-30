@@ -63,6 +63,48 @@ static struct {
     .ring_slot = PJSUA_INVALID_ID,
 };
 
+static int is_empty(const char *s);
+
+// MARK: - Logging
+//
+// pjsua's own log file goes through buffered stdio, so nothing reached telephone.log until about 4 KB had
+// piled up (and it was lost on a crash), and console output sat in stdout's buffer when stdout is not a
+// terminal. Write the log ourselves, a line at a time.
+
+static FILE *log_fp;
+static unsigned log_file_level;
+static unsigned log_console_level;
+
+static void log_writer(int level, const char *data, int len) {
+    if (len <= 0) return;
+    if (log_fp && level <= (int)log_file_level) {
+        fwrite(data, 1, (size_t)len, log_fp);
+        if (data[len - 1] != '\n') fputc('\n', log_fp);
+        fflush(log_fp);
+    }
+    if (level <= (int)log_console_level) {
+        fwrite(data, 1, (size_t)len, stderr);
+        if (data[len - 1] != '\n') fputc('\n', stderr);
+    }
+}
+
+static void open_log_file(const char *path) {
+    if (log_fp) { fclose(log_fp); log_fp = NULL; }
+    if (is_empty(path)) return;
+    char previous[1024];
+    snprintf(previous, sizeof(previous), "%s.1", path);
+    rename(path, previous);  // keep the previous run's log next to the new one
+    log_fp = fopen(path, "w");
+}
+
+void tsip_log(int level, const char *message) {
+    if (!message) return;
+    char line[1200];
+    int len = snprintf(line, sizeof(line), "telephone      %s\n", message);
+    if (len > (int)sizeof(line) - 1) len = (int)sizeof(line) - 1;
+    log_writer(level, line, len);
+}
+
 static void ensure_thread_registered(void) {
     static __thread pj_thread_desc desc;
     if (!pj_thread_is_registered()) {
@@ -249,6 +291,7 @@ static pj_status_t create_transport(pjsip_transport_type_e type, pjsua_transport
 int tsip_start(const tsip_config *config, const tsip_callbacks *callbacks) {
     if (app.started) return TSIP_SUCCESS;
 
+    pj_log_set_level(0);  // quiet until pjsua_init installs log_writer
     pj_status_t status = pjsua_create();
     if (status != PJ_SUCCESS) return status;
     ensure_thread_registered();
@@ -283,9 +326,12 @@ int tsip_start(const tsip_config *config, const tsip_callbacks *callbacks) {
     cfg.cb.on_call_media_state = &on_call_media_state;
     cfg.cb.on_reg_state2 = &on_reg_state2;
 
-    if (!is_empty(config->log_file)) log_cfg.log_filename = str(config->log_file);
-    log_cfg.level = config->log_level;
-    log_cfg.console_level = config->console_log_level;
+    log_file_level = config->log_level;
+    log_console_level = config->console_log_level;
+    open_log_file(config->log_file);
+    log_cfg.level = log_file_level > log_console_level ? log_file_level : log_console_level;
+    log_cfg.console_level = log_cfg.level;  // every line goes to log_writer, which sorts file from console
+    log_cfg.cb = &log_writer;
 
     media_cfg.no_vad = !config->detect_voice_activity;
     media_cfg.enable_ice = config->use_ice ? PJ_TRUE : PJ_FALSE;
@@ -358,6 +404,7 @@ void tsip_stop(void) {
     if (app.pool) pj_pool_release(app.pool);
     pjsua_destroy();
     memset(&app, 0, sizeof(app));
+    if (log_fp) { fclose(log_fp); log_fp = NULL; }
     app.udp = app.tcp = app.tls = PJSUA_INVALID_ID;
     app.ring_slot = app.ringback_slot = PJSUA_INVALID_ID;
 }

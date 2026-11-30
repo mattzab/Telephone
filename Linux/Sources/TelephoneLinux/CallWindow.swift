@@ -182,7 +182,7 @@ final class CallWindow {
 
     /// In the compact layout the remote party and call status move to the title bar.
     private func updateTitle() {
-        let base = call.isIncoming ? "Incoming Call" : "Call"
+        let base = call.isRinging ? "Incoming Call" : "Call"
         let title = isCompact ? "\(call.remote.displayString) — \(call.statusText)" : base
         gtk_window_set_title(gcast(raw(window)), title)
     }
@@ -190,7 +190,7 @@ final class CallWindow {
     private func update() {
         guard !isClosed else { return }
         setText(statusLabel, call.statusText)
-        if isCompact { updateTitle() }
+        updateTitle()
         setVisible(answerButton, call.isRinging)
         gtk_button_set_label(gcast(raw(hangUpButton)), call.isRinging ? "Decline" : "Hang Up")
         let connected = call.isConnected

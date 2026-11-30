@@ -20,7 +20,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential pkg-config curl ca-certificates python3 \
             libgtk-4-dev libasound2-dev libopus-dev libssl-dev uuid-dev \
-            xvfb imagemagick kamailio
+            xvfb imagemagick kamailio asterisk
 
       - name: Cache PJSIP
         uses: actions/cache@v4
@@ -41,6 +41,9 @@ jobs:
 
       - name: End-to-end GUI call test (Kamailio + two instances under Xvfb)
         run: scripts/linux/e2e-call-test.sh "" e2e-call.png
+
+      - name: End-to-end click-to-call test (Asterisk AMI Originate, auto-answer headers, PBX INVITE shapes)
+        run: scripts/linux/e2e-asterisk-test.sh
 
       - name: Upload binary and screenshot
         if: always()

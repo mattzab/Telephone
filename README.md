@@ -94,7 +94,8 @@ Command line:
       --null-audio       Do not use sound hardware (testing, headless)
       --config-dir DIR   Keep accounts, settings and history in DIR
       --call URI         Place a call after starting
-      --verbose          Print the PJSIP log to the console
+      --verbose          Also print the PJSIP log, with SIP messages, to the console
+      --log-level N      PJSIP log file detail, 1-6 (default 4: includes SIP messages)
       --version          Print the version
 
 See `telephone --help` for the rest of the testing options.
@@ -105,6 +106,30 @@ Where things are kept:
   is stored there in plain text)
 * `~/.config/telephone/settings.json`: settings such as audio devices
 * `~/.local/share/telephone/`: call history and the PJSIP log
+
+## Troubleshooting calls
+
+Telephone writes a PJSIP log, including every SIP message it sends and
+receives, to `~/.local/share/telephone/telephone.log`. The log from the
+previous run is kept as `telephone.log.1`. To watch it live, quit Telephone
+and start it from a terminal:
+
+    telephone --verbose 2>&1 | tee ~/telephone-debug.log
+
+Add `--log-level 5` for more detail. If Telephone can't answer a call (for
+example, when the PBX insists on SRTP), the call window shows the reason,
+and the reason is also written to the log.
+
+On an Asterisk (chan_pjsip) server, the matching view is:
+
+    asterisk -rx "pjsip set logger on"     # then reproduce, and read the Asterisk console or full log
+    asterisk -rx "pjsip show endpoint 1001"
+    asterisk -rx "pjsip show contacts"
+
+Check that the extension has exactly one contact, meaning Telephone isn't
+running twice. Also check that the endpoint doesn't require encryption:
+`media_encryption` set to anything other than `no`, or `webrtc=yes`,
+needs SRTP, and Telephone only uses SRTP on TLS accounts.
 
 ## Build from source
 
@@ -133,6 +158,11 @@ Other scripts:
 * `scripts/linux/e2e-call-test.sh` makes a call between two instances
   registered with a local Kamailio under Xvfb (needs `kamailio`, `xvfb`,
   `imagemagick` and `python3`).
+* `scripts/linux/e2e-asterisk-test.sh` registers three instances with a
+  local Asterisk and tests click-to-call dialing. It covers AMI Originate
+  to an agent phone, which then has to ring the customer; auto-answer
+  headers; and the INVITE shapes PBXs send (needs `asterisk`, `xvfb` and
+  `python3`).
 
 ### Layout
 
