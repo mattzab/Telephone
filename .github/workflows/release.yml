@@ -124,7 +124,7 @@ jobs:
           **Install** (current user, no root):
 
           \`\`\`sh
-          curl -fsSL https://raw.githubusercontent.com/$GH_REPO/master/scripts/install.sh | TELEPHONE_VERSION=$TAG sh
+          curl -fsSL https://raw.githubusercontent.com/$GH_REPO/$TAG/scripts/install.sh | TELEPHONE_VERSION=$TAG sh
           \`\`\`
 
           Or download \`Telephone-$VERSION-x86_64.AppImage\`, \`chmod +x\` it and run it.
