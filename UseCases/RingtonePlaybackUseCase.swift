@@ -18,7 +18,10 @@
 
 import Foundation
 
-@objc public protocol RingtonePlaybackUseCase {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol RingtonePlaybackUseCase: AnyObject {
     var isPlaying: Bool { get }
     func start() throws
     func stop()

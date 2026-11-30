@@ -18,25 +18,36 @@
 
 import Foundation
 
-@objc @MainActor
-public protocol KeyValueSettings: Sendable {
+#if canImport(ObjectiveC)
+@objc
+#endif
+@MainActor
+public protocol KeyValueSettings: AnyObject, Sendable {
     subscript(key: String) -> String? { get set }
     func string(forKey key: String) -> String?
 
+    #if canImport(ObjectiveC)
     @objc(setBool:forKey:)
+    #endif
     func set(_ value: Bool, forKey key: String)
     func bool(forKey key: String) -> Bool
 
+    #if canImport(ObjectiveC)
     @objc(setInteger:forKey:)
+    #endif
     func set(_ value: Int, forKey key: String)
     func integer(forKey key: String) -> Int
 
+    #if canImport(ObjectiveC)
     @objc(setArray:forKey:)
+    #endif
     func set(_ array: [Any], forKey key: String)
     func array(forKey key: String) -> [Any]?
 
     func exists(forKey key: String) -> Bool
 
+    #if canImport(ObjectiveC)
     @objc(registerDefaults:)
+    #endif
     func register(defaults: [String: Any])
 }

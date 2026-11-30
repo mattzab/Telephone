@@ -24,7 +24,7 @@ import XCTest
 final class UserAgentStartUseCaseTests: XCTestCase {
     func testSetsMaxCallsToThirtyAndStartsUserAgentWhenReceiptIsValid() {
         let didCallStart = expectation(description: "Calls start on agent")
-        let agent = UserAgentSpy(startCallback: didCallStart.fulfill)
+        let agent = UserAgentSpy(startCallback: { didCallStart.fulfill() })
         let sut = UserAgentStartUseCase(agent: agent, factory: PurchaseCheckUseCaseFactory(receipt: ValidReceipt()))
 
         sut.execute()
@@ -35,7 +35,7 @@ final class UserAgentStartUseCaseTests: XCTestCase {
 
     func testSetsMaxCallsToThreeAndStartsUserAgentWhenReceiptIsInvalid() {
         let didCallStart = expectation(description: "Calls start on agent")
-        let agent = UserAgentSpy(startCallback: didCallStart.fulfill)
+        let agent = UserAgentSpy(startCallback: { didCallStart.fulfill() })
         let sut = UserAgentStartUseCase(agent: agent, factory: PurchaseCheckUseCaseFactory(receipt: InvalidReceipt()))
 
         sut.execute()

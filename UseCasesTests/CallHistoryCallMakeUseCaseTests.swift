@@ -25,7 +25,7 @@ final class CallHistoryCallMakeUseCaseTests: XCTestCase {
             contact: MatchedContact(name: "any", address: .email(address: "any", label: "any"))
         )
         let didCallMakeCall = expectation(description: "Calls makeCall on account")
-        let account = AccountSpy(callback: didCallMakeCall.fulfill)
+        let account = AccountSpy(callback: { didCallMakeCall.fulfill() })
         let sut = CallHistoryCallMakeUseCase(account: account)
 
         sut.update(record: record)
@@ -42,7 +42,7 @@ final class CallHistoryCallMakeUseCaseTests: XCTestCase {
             contact: MatchedContact(name: "any", address: .email(address: "any", label: label))
         )
         let didCallMakeCall = expectation(description: "Calls makeCall on account")
-        let account = AccountSpy(callback: didCallMakeCall.fulfill)
+        let account = AccountSpy(callback: { didCallMakeCall.fulfill() })
         let sut = CallHistoryCallMakeUseCase(account: account)
 
         sut.update(record: record)

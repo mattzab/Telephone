@@ -27,7 +27,7 @@ final class CallHistoryRecordRemoveUseCaseTests: XCTestCase {
         let record2 = CallHistoryRecordTestFactory().makeRecord(number: 2)
         let record3 = CallHistoryRecordTestFactory().makeRecord(number: 3)
         let didCallRemove = expectation(description: "Calls remove on history")
-        let history = CallHistorySpy(addCallback: {}, removeCallback: didCallRemove.fulfill, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: {}, removeCallback: { didCallRemove.fulfill() }, removeAllCallback: {})
         history.add(record1)
         history.add(record2)
         history.add(record3)

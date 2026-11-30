@@ -19,22 +19,37 @@
 import Foundation
 
 public final class SIPAddress: NSObject {
-    @objc public let user: String
-    @objc public let host: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let user: String
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public let host: String
 
-    @objc public var stringValue: String {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public var stringValue: String {
         let h = ServiceAddress(host: host)
         return user.isEmpty ? "\(h)" : "\(user)@\(h)"
     }
 
     public override var description: String { return stringValue }
 
-    @objc public init(user: String, host: String) {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public init(user: String, host: String) {
         self.user = user
         self.host = host
     }
 
-    @objc(initWithString:) public convenience init(_ string: String) {
+    #if canImport(ObjectiveC)
+    @objc(initWithString:)
+    #endif
+    public convenience init(_ string: String) {
         if let range = string.range(of: "@") {
             self.init(user: String(string[..<range.lowerBound]), host: String(string[range.upperBound...]))
         } else {
@@ -42,12 +57,13 @@ public final class SIPAddress: NSObject {
         }
     }
 
-    @objc(SIPAddressWithUser:host:) public class func address(user: String, host: String) -> SIPAddress {
+    #if canImport(ObjectiveC)
+    @objc(SIPAddressWithUser:host:)
+    #endif
+    public class func address(user: String, host: String) -> SIPAddress {
         return SIPAddress(user: user, host: host)
     }
-}
 
-extension SIPAddress {
     public override func isEqual(_ object: Any?) -> Bool {
         guard let address = object as? SIPAddress else { return false }
         return isEqual(to: address)
@@ -59,7 +75,9 @@ extension SIPAddress {
         hasher.combine(host)
         return hasher.finalize()
     }
+}
 
+extension SIPAddress {
     private func isEqual(to address: SIPAddress) -> Bool {
         return user == address.user && host == address.host
     }

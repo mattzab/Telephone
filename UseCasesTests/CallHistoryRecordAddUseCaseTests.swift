@@ -24,7 +24,7 @@ import XCTest
 final class CallHistoryRecordAddUseCaseTests: XCTestCase {
     func testAddsRecordToHistory() async {
         let didCallAdd = expectation(description: "Calls add on history")
-        let history = CallHistorySpy(addCallback: didCallAdd.fulfill, removeCallback: {}, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: { didCallAdd.fulfill() }, removeCallback: {}, removeAllCallback: {})
         let record = CallHistoryRecordTestFactory().makeRecord(number: 1)
         let sut = CallHistoryRecordAddUseCase(history: history, record: record, domain: "different")
 
@@ -36,7 +36,7 @@ final class CallHistoryRecordAddUseCaseTests: XCTestCase {
 
     func testAddsCopyOfRecordWithEmptyHostWhenHostMatchesDomain() async {
         let didCallAdd = expectation(description: "Calls add on history")
-        let history = CallHistorySpy(addCallback: didCallAdd.fulfill, removeCallback: {}, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: { didCallAdd.fulfill() }, removeCallback: {}, removeAllCallback: {})
         let record = CallHistoryRecordTestFactory().makeRecord(number: 1)
         let sut = CallHistoryRecordAddUseCase(history: history, record: record, domain: record.uri.host)
 
@@ -48,7 +48,7 @@ final class CallHistoryRecordAddUseCaseTests: XCTestCase {
 
     func testAddsCopyOfRecordWithEmptyHostWhenUserIsATelephoneNumberLongerThanFourCharacters() async {
         let didCallAdd = expectation(description: "Calls add on history")
-        let history = CallHistorySpy(addCallback: didCallAdd.fulfill, removeCallback: {}, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: { didCallAdd.fulfill() }, removeCallback: {}, removeAllCallback: {})
         let record = CallHistoryRecord(
             uri: URI(user: "12345", host: "any-host", displayName: "any-name"),
             date: Date(),
@@ -66,7 +66,7 @@ final class CallHistoryRecordAddUseCaseTests: XCTestCase {
 
     func testAddsOriginalRecordWhenUserIsATelephoneNumberWithLengthEqualToFourCharacters() async {
         let didCallAdd = expectation(description: "Calls add on history")
-        let history = CallHistorySpy(addCallback: didCallAdd.fulfill, removeCallback: {}, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: { didCallAdd.fulfill() }, removeCallback: {}, removeAllCallback: {})
         let record = CallHistoryRecord(
             uri: URI(user: "1234", host: "any-host", displayName: "any-name"),
             date: Date(),
@@ -84,7 +84,7 @@ final class CallHistoryRecordAddUseCaseTests: XCTestCase {
 
     func testAddsOriginalRecordWhenUserIsATelephoneNumberShorterThanFourCharacters() async {
         let didCallAdd = expectation(description: "Calls add on history")
-        let history = CallHistorySpy(addCallback: didCallAdd.fulfill, removeCallback: {}, removeAllCallback: {})
+        let history = CallHistorySpy(addCallback: { didCallAdd.fulfill() }, removeCallback: {}, removeAllCallback: {})
         let record = CallHistoryRecord(
             uri: URI(user: "123", host: "any-host", displayName: "any-name"),
             date: Date(),

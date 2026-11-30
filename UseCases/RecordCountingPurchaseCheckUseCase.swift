@@ -18,7 +18,10 @@
 
 import Foundation
 
-@objc public protocol RecordCountingPurchaseCheckUseCaseOutput: Sendable {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol RecordCountingPurchaseCheckUseCaseOutput: AnyObject, Sendable {
     func didCheckPurchase()
     func didFailCheckingPurchase(recordCount count: Int)
 }

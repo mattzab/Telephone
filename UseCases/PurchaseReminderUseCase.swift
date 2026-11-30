@@ -80,7 +80,10 @@ extension PurchaseReminderUseCase: AsyncUseCase {
 }
 
 extension PurchaseReminderUseCase: UseCase {
-    @objc public func execute() {
+    #if canImport(ObjectiveC)
+    @objc
+    #endif
+    public func execute() {
         Task {
             await execute()
         }

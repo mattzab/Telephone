@@ -18,7 +18,10 @@
 
 import Foundation
 
-@objc public protocol Account: Sendable {
+#if canImport(ObjectiveC)
+@objc
+#endif
+public protocol Account: AnyObject, Sendable {
     var uuid: String { get }
     var domain: String { get }
 

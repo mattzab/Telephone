@@ -25,7 +25,7 @@ final class CallHistoryRecordRemoveAllUseCaseTests: XCTestCase {
     func testRemovesAllRecords() async {
         let factory = CallHistoryRecordTestFactory()
         let didCallRemoveAll = expectation(description: "Calls remove all on history")
-        let history = CallHistorySpy(addCallback: {}, removeCallback: {}, removeAllCallback: didCallRemoveAll.fulfill)
+        let history = CallHistorySpy(addCallback: {}, removeCallback: {}, removeAllCallback: { didCallRemoveAll.fulfill() })
         history.add(factory.makeRecord(number: 1))
         history.add(factory.makeRecord(number: 2))
         let sut = CallHistoryRecordRemoveAllUseCase(history: history)

@@ -24,7 +24,7 @@ final class RecordCountingPurchaseCheckUseCaseTests: XCTestCase {
     func testCallsDidCheckPurchaseWhenReceiptIsValidOnUpdate() async {
         let didCallDidCheckPurchase = expectation(description: "Calls did check purchse on output")
         let output = RecordCountingPurchaseCheckUseCaseOutputSpy(
-            didCheckPurchaseCallback: didCallDidCheckPurchase.fulfill, didFailCheckingPurchaseCallback: { _ in }
+            didCheckPurchaseCallback: { didCallDidCheckPurchase.fulfill() }, didFailCheckingPurchaseCallback: { _ in }
         )
         let sut = RecordCountingPurchaseCheckUseCase(
             factory: PurchaseCheckUseCaseFactory(receipt: ValidReceipt()), output: output

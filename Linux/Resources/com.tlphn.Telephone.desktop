@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Telephone
+GenericName=SIP Softphone
+Comment=Make phone calls over the Internet or your company network
+Exec=telephone %u
+Icon=com.tlphn.Telephone
+Terminal=false
+Categories=Network;Telephony;GTK;
+MimeType=x-scheme-handler/sip;x-scheme-handler/tel;
+Keywords=SIP;VoIP;Phone;Call;

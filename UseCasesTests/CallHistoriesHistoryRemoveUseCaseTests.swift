@@ -22,7 +22,7 @@ final class CallHistoriesHistoryRemoveUseCaseTests: XCTestCase {
     func testCallsRemoveAllOnHistoryOnDidRemoveAccount() async {
         let uuid = "any-uuid"
         let didCallRemoveAll = expectation(description: "Calls remove all on history")
-        let history = CallHistorySpy(addCallback: {}, removeCallback: {}, removeAllCallback: didCallRemoveAll.fulfill)
+        let history = CallHistorySpy(addCallback: {}, removeCallback: {}, removeAllCallback: { didCallRemoveAll.fulfill() })
         let sut = CallHistoriesHistoryRemoveUseCase(histories: CallHistoriesSpy(histories: [uuid: history], removeCallback: { _ in }))
 
         sut.didRemoveAccount(withUUID: uuid)

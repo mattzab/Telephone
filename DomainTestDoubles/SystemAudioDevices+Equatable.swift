@@ -18,7 +18,13 @@
 
 import Domain
 
-extension SystemAudioDevices: @retroactive Equatable {
+#if SWIFT_PACKAGE
+extension SystemAudioDevices: Equatable {}
+#else
+extension SystemAudioDevices: @retroactive Equatable {}
+#endif
+
+extension SystemAudioDevices {
     public static func ==(lhs: SystemAudioDevices, rhs: SystemAudioDevices) -> Bool {
         return lhs.all == rhs.all && lhs.input == rhs.input && lhs.output == rhs.output
     }
