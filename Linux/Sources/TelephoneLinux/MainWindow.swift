@@ -174,6 +174,7 @@ final class MainWindow {
     func updateHistory(_ records: [CallHistoryRecord]) {
         self.records = records
         setVisible(emptyHistory, records.isEmpty)
+        setVisible(historyList, !records.isEmpty)
         gtk_list_box_remove_all(gcast(raw(historyList)))
         for record in records {
             gtk_list_box_append(gcast(raw(historyList)), row(for: record))

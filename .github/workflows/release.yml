@@ -1,0 +1,143 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build and publish
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package (Ubuntu 24.04, amd64)
+    runs-on: ubuntu-24.04
+    container: swift:6.4.3-noble
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Work out the version
+        id: version
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config curl ca-certificates python3 file patchelf git \
+            libgtk-4-dev libasound2-dev libopus-dev libssl-dev uuid-dev librsvg2-common
+
+      - name: Cache PJSIP
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/PJSIP-Linux
+          key: pjsip-${{ runner.os }}-noble-${{ hashFiles('scripts/linux/build-pjsip.sh') }}
+
+      - name: Build the AppImage and tarball
+        run: scripts/linux/package.sh "${{ steps.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  smoke-test:
+    name: Launch in a clean Ubuntu 24.04 container
+    needs: package
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Install only an X server, ALSA and the libraries every desktop has
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb x11-utils imagemagick libasound2t64 libfontconfig1 libwayland-client0
+
+      - name: Start the AppImage and check its window appears
+        run: |
+          APP="dist/Telephone-${{ needs.package.outputs.version }}-x86_64.AppImage"
+          chmod +x "$APP"
+          export APPIMAGE_EXTRACT_AND_RUN=1 DISPLAY=:5
+          "$APP" --version
+          Xvfb :5 -screen 0 1024x700x24 &
+          sleep 2
+          "$APP" --null-audio --config-dir /tmp/telephone-config > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            if xwininfo -root -tree | grep -q '"Telephone"'; then break; fi
+            sleep 1
+          done
+          xwininfo -root -tree | grep '"Telephone"' || { cat app.log; exit 1; }
+          sleep 2
+          import -window root smoke-test.png
+          kill %2 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: |
+            smoke-test.png
+            app.log
+
+  publish:
+    name: Publish GitHub release
+    needs: [package, smoke-test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.tag }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          # Tags with a suffix (v0.1.0-linux, v0.2.0-rc1) are published as pre-releases.
+          PRERELEASE=""
+          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          cat > notes.md <<NOTES
+          Telephone $VERSION for Linux (x86_64).
+
+          **Install** (current user, no root):
+
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/$GH_REPO/master/scripts/install.sh | TELEPHONE_VERSION=$TAG sh
+          \`\`\`
+
+          Or download \`Telephone-$VERSION-x86_64.AppImage\`, \`chmod +x\` it and run it.
+          It bundles the Swift runtime, PJSIP and GTK 4; it needs glibc 2.38+ (Ubuntu 24.04,
+          Debian 13, Fedora 39 or newer), ALSA (libasound2), fontconfig and an X11 or
+          Wayland (XWayland) session.
+
+          \`telephone-$VERSION-linux-x86_64.tar.gz\` has a plain binary with the Swift runtime
+          and PJSIP linked in; it uses the system GTK 4, Opus and OpenSSL (see README.txt inside).
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Telephone $VERSION for Linux" \
+              --notes-file notes.md --verify-tag $PRERELEASE
+          fi

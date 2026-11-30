@@ -1,11 +1,157 @@
-Telephone is a VoIP SIP softphone for Mac. It allows you to make phone
-calls over the Internet or your company network. If your phone line
-supports SIP protocol, you can use it on your Mac instead of a
-physical phone anywhere you have a decent network connection.
+# Telephone for Linux
 
-## Building
+A SIP softphone for Linux. Make phone calls over the Internet or your
+company network: if your phone line or PBX speaks SIP, Telephone can
+stand in for a physical phone anywhere you have a decent network
+connection.
 
-### Opus
+Install it for the current user (x86_64, no root needed):
+
+    curl -fsSL https://raw.githubusercontent.com/mattzab/Telephone/master/scripts/install.sh | sh
+
+This is a Linux port of [Telephone](https://github.com/64characters/Telephone)
+by 64 Characters, the SIP softphone for Mac. It keeps the Mac app's
+`Domain` and `UseCases` code and adds a GTK 4 interface and a PJSIP
+adapter for Linux; the Mac app still builds from the same tree.
+
+## Features
+
+* SIP accounts over UDP, TCP or TLS, with registration and an optional
+  outbound proxy
+* Dial pad, `sip:` and `tel:` links, and a recent calls list
+* Incoming call window with Answer and Decline, ringtone
+* Mute, hold, and DTMF keypad during calls
+* A call window that shrinks to a single Hang Up button
+* Audio through ALSA, which also reaches PulseAudio and PipeWire;
+  Opus, G.722, G.711 and other PJSIP codecs
+
+## Install
+
+### One-line install
+
+    curl -fsSL https://raw.githubusercontent.com/mattzab/Telephone/master/scripts/install.sh | sh
+
+The script downloads the newest release's AppImage from
+[GitHub Releases](https://github.com/mattzab/Telephone/releases),
+checks its SHA-256, and installs:
+
+* `~/.local/bin/Telephone.AppImage` and a `~/.local/bin/telephone` launcher
+* `~/.local/share/applications/com.tlphn.Telephone.desktop`, so Telephone
+  is in your app menu and opens `sip:` and `tel:` links
+* `~/.local/share/icons/hicolor/scalable/apps/com.tlphn.Telephone.svg`
+
+Pin a version with `TELEPHONE_VERSION=v0.1.0-linux`, or remove it again with
+`curl -fsSL .../scripts/install.sh | sh -s -- --uninstall`.
+
+### AppImage
+
+Download `Telephone-<version>-x86_64.AppImage` from the
+[releases page](https://github.com/mattzab/Telephone/releases), then:
+
+    chmod +x Telephone-*-x86_64.AppImage
+    ./Telephone-*-x86_64.AppImage
+
+The AppImage bundles the Swift runtime, PJSIP, GTK 4 and their libraries.
+It needs:
+
+* x86_64 Linux with glibc 2.38 or newer (Ubuntu 24.04, Debian 13,
+  Fedora 39, or newer)
+* ALSA (`libasound2`; on PulseAudio or PipeWire systems also their ALSA
+  plugin, which desktop installs have), fontconfig, and an X11 or Wayland
+  session (it runs through XWayland on Wayland)
+* FUSE to mount itself (`libfuse2`/`fuse3`, standard on desktops). Without
+  it, run it with `--appimage-extract-and-run` or set
+  `APPIMAGE_EXTRACT_AND_RUN=1`; the installed `telephone` launcher does
+  this for you.
+
+### Tarball
+
+`telephone-<version>-linux-x86_64.tar.gz` has a plain binary with the
+Swift runtime and PJSIP linked in, plus the desktop file and icon. It uses
+the system's GTK 4, Opus and OpenSSL:
+
+    sudo apt install libgtk-4-1 libasound2t64 libopus0 libssl3t64
+    tar xzf telephone-*-linux-x86_64.tar.gz
+    cp -r telephone-*-linux-x86_64/bin telephone-*-linux-x86_64/share ~/.local/
+
+## Run
+
+    telephone
+
+or pick Telephone from your app menu. Click **Account** to add your SIP
+account (SIP address, password, and optionally user name, registrar,
+proxy and transport), and **Audio** to pick a microphone and speaker. Type
+a number or SIP address and press **Call**, or click a recent call.
+
+Drag the call window small and it turns into just a Hang Up button, with
+the caller and call time in its title bar.
+
+Command line:
+
+    telephone [options] [sip:URI | tel:NUMBER]
+
+      --port N           Local SIP port (default 5060, or the next free port)
+      --null-audio       Do not use sound hardware (testing, headless)
+      --config-dir DIR   Keep accounts, settings and history in DIR
+      --call URI         Place a call after starting
+      --verbose          Print the PJSIP log to the console
+      --version          Print the version
+
+See `telephone --help` for the rest of the testing options.
+
+Where things are kept:
+
+* `~/.config/telephone/accounts.json`: accounts (mode 0600; the password
+  is stored there in plain text)
+* `~/.config/telephone/settings.json`: settings such as audio devices
+* `~/.local/share/telephone/`: call history and the PJSIP log
+
+## Build from source
+
+You need a Swift 6 toolchain (<https://www.swift.org/install/linux/>)
+and, on Debian or Ubuntu:
+
+    sudo apt-get install build-essential pkg-config libgtk-4-dev \
+        libasound2-dev libopus-dev libssl-dev uuid-dev
+
+Then:
+
+    git clone https://github.com/mattzab/Telephone.git
+    cd Telephone
+    scripts/linux/build.sh                    # builds .build/release/telephone
+    scripts/linux/build.sh --test             # ...and runs the tests
+    scripts/linux/build.sh --install ~/.local # ...and installs it with the desktop file and icon
+
+`build.sh` first downloads and builds PJSIP 2.15.1 as static libraries
+into `ThirdParty/PJSIP-Linux` (ALSA audio; Opus when `libopus-dev` is
+installed).
+
+Other scripts:
+
+* `scripts/linux/package.sh VERSION` builds the AppImage and tarball into
+  `dist/` (the release workflow runs it on Ubuntu 24.04).
+* `scripts/linux/e2e-call-test.sh` makes a call between two instances
+  registered with a local Kamailio under Xvfb (needs `kamailio`, `xvfb`,
+  `imagemagick` and `python3`).
+
+### Layout
+
+* `Domain`, `UseCases`: shared with the Mac app, built by SwiftPM
+  (`Package.swift`) on Linux and by Xcode on macOS
+* `Linux/Sources/CTelephoneSIP`: a small C facade over pjsua (the Linux
+  counterpart of the Mac app's `AKSIPUserAgent`, `AKSIPAccount` and
+  `AKSIPCall`)
+* `Linux/Sources/TelephoneLinuxCore`: the SIP adapter that implements
+  the use case protocols, plus the application model
+* `Linux/Sources/TelephoneLinux`: the GTK 4 interface
+* `Telephone`, `Telephone.xcodeproj`: the original Mac app
+
+### Building the Mac app
+
+The macOS app still builds with Xcode from `Telephone.xcodeproj`. It
+needs Opus, LibreSSL and PJSIP built into `ThirdParty`:
+
+#### Opus
 
 Opus codec is optional.
 
@@ -21,7 +167,7 @@ Build and install:
     $ make
     $ make install
 
-### LibreSSL
+#### LibreSSL
 
 Download:
 
@@ -37,7 +183,7 @@ Build and install:
     $ make
     $ make install
 
-### PJSIP
+#### PJSIP
 
 Download:
 
@@ -67,67 +213,22 @@ Build and install (remove `--with-opus` option if you don’t need Opus):
     $ make lib
     $ make install
 
-    
-Build Telephone.
 
-## Linux
+Then open `Telephone.xcodeproj` and build the Telephone scheme.
 
-Telephone also builds and runs as a GTK 4 app on Linux (amd64). The
-Linux build uses Swift Package Manager (`Package.swift`) and shares the
-`Domain` and `UseCases` layers with the Mac app; the Mac app is still
-built with `Telephone.xcodeproj`.
+## Credits and license
 
-Layout:
+Telephone was created by Alexey Kuznetsov and is developed by
+[64 Characters](https://www.64characters.com/) as a SIP softphone for
+Mac: <https://github.com/64characters/Telephone>. This Linux port is
+built on their work.
 
-* `Linux/Sources/CTelephoneSIP` — a small C facade over pjsua (the
-  Linux counterpart of `AKSIPUserAgent`, `AKSIPAccount` and `AKSIPCall`).
-* `Linux/Sources/TelephoneLinuxCore` — the SIP adapter implementing the
-  use case protocols (`UserAgent`, `Account`, `Call`,
-  `KeyValueSettings`, `PropertyListStorage`, audio device factories) and
-  the application model.
-* `Linux/Sources/TelephoneLinux` — the GTK 4 user interface.
+Copyright © 2008-2016 Alexey Kuznetsov, © 2016-2022 64 Characters, and
+the Linux port's contributors. Telephone is free software, released
+under the GNU General Public License version 3 or later; see
+[LICENSE](LICENSE).
 
-### Requirements
+PJSIP is © Teluu Inc. and licensed under the GPL version 2 or later.
 
-* A Swift 6 toolchain: <https://www.swift.org/install/linux/>
-* On Debian/Ubuntu:
-
-        $ sudo apt-get install build-essential pkg-config libgtk-4-dev \
-            libasound2-dev libopus-dev libssl-dev uuid-dev
-
-### Building
-
-    $ scripts/linux/build.sh
-
-This downloads and builds PJSIP 2.15.1 as static libraries into
-`ThirdParty/PJSIP-Linux` (ALSA audio, which reaches PulseAudio and
-PipeWire through their ALSA plugins; Opus is used when `libopus-dev`
-is installed) and then builds `.build/release/telephone`.
-
-Run the tests (Domain and UseCases tests, plus Linux adapter tests that
-make a real loopback SIP call with the null sound device):
-
-    $ scripts/linux/build.sh --test
-
-Install the binary, desktop file and icon:
-
-    $ scripts/linux/build.sh --install ~/.local
-
-`scripts/linux/e2e-call-test.sh` runs an end-to-end call between two
-instances registered with a local Kamailio under Xvfb (needs
-`kamailio`, `xvfb`, `imagemagick` and `python3`).
-
-### Running
-
-    $ telephone [--port N] [--null-audio] [--config-dir DIR] [sip:URI]
-
-Accounts are kept in `~/.config/telephone/accounts.json` (mode 0600;
-the password is stored there in plain text, unlike the Keychain on
-macOS), settings in `~/.config/telephone/settings.json`, and call
-history and the PJSIP log in `~/.local/share/telephone`. See
-`telephone --help` for the testing options.
-
-## Contribution
-
-For the legal reasons, pull requests are not accepted. Please feel
-free to share your thoughts and ideas by commenting on the issues.
+The upstream project doesn't accept pull requests; please report issues
+with the Linux port in this repository, not upstream.

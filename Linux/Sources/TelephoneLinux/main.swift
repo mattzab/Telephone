@@ -51,7 +51,7 @@ struct Options {
             case "--verbose":
                 options.consoleLogLevel = 4
             case "--version":
-                print("Telephone for Linux 1.0")
+                print("Telephone for Linux \(telephoneLinuxVersion)")
                 exit(0)
             case "-h", "--help":
                 print("""

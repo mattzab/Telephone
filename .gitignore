@@ -18,3 +18,5 @@ ThirdParty/PJSIP/*
 .swiftpm/
 ThirdParty/PJSIP-Linux/
 Package.resolved
+.build-package/
+dist/
