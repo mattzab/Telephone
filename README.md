@@ -70,6 +70,63 @@ Build and install (remove `--with-opus` option if you don’t need Opus):
     
 Build Telephone.
 
+## Linux
+
+Telephone also builds and runs as a GTK 4 app on Linux (amd64). The
+Linux build uses Swift Package Manager (`Package.swift`) and shares the
+`Domain` and `UseCases` layers with the Mac app; the Mac app is still
+built with `Telephone.xcodeproj`.
+
+Layout:
+
+* `Linux/Sources/CTelephoneSIP` — a small C facade over pjsua (the
+  Linux counterpart of `AKSIPUserAgent`, `AKSIPAccount` and `AKSIPCall`).
+* `Linux/Sources/TelephoneLinuxCore` — the SIP adapter implementing the
+  use case protocols (`UserAgent`, `Account`, `Call`,
+  `KeyValueSettings`, `PropertyListStorage`, audio device factories) and
+  the application model.
+* `Linux/Sources/TelephoneLinux` — the GTK 4 user interface.
+
+### Requirements
+
+* A Swift 6 toolchain: <https://www.swift.org/install/linux/>
+* On Debian/Ubuntu:
+
+        $ sudo apt-get install build-essential pkg-config libgtk-4-dev \
+            libasound2-dev libopus-dev libssl-dev uuid-dev
+
+### Building
+
+    $ scripts/linux/build.sh
+
+This downloads and builds PJSIP 2.15.1 as static libraries into
+`ThirdParty/PJSIP-Linux` (ALSA audio, which reaches PulseAudio and
+PipeWire through their ALSA plugins; Opus is used when `libopus-dev`
+is installed) and then builds `.build/release/telephone`.
+
+Run the tests (Domain and UseCases tests, plus Linux adapter tests that
+make a real loopback SIP call with the null sound device):
+
+    $ scripts/linux/build.sh --test
+
+Install the binary, desktop file and icon:
+
+    $ scripts/linux/build.sh --install ~/.local
+
+`scripts/linux/e2e-call-test.sh` runs an end-to-end call between two
+instances registered with a local Kamailio under Xvfb (needs
+`kamailio`, `xvfb`, `imagemagick` and `python3`).
+
+### Running
+
+    $ telephone [--port N] [--null-audio] [--config-dir DIR] [sip:URI]
+
+Accounts are kept in `~/.config/telephone/accounts.json` (mode 0600;
+the password is stored there in plain text, unlike the Keychain on
+macOS), settings in `~/.config/telephone/settings.json`, and call
+history and the PJSIP log in `~/.local/share/telephone`. See
+`telephone --help` for the testing options.
+
 ## Contribution
 
 For the legal reasons, pull requests are not accepted. Please feel
