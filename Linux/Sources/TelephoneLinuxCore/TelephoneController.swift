@@ -153,9 +153,10 @@ public final class TelephoneController {
     }
 
     private var deliver: @Sendable ([CallHistoryRecord]) -> Void {
-        return { [weak self] records in
+        let controller = WeakReference(self)
+        return { records in
             MainThread.async {
-                MainActor.assumeIsolated { self?.updateHistory(records) }
+                MainActor.assumeIsolated { controller.value?.updateHistory(records) }
             }
         }
     }
@@ -247,6 +248,11 @@ public final class TelephoneController {
             print("Could not select sound devices: \(error)")
         }
     }
+}
+
+private final class WeakReference<T: AnyObject>: @unchecked Sendable {
+    weak var value: T?
+    init(_ value: T) { self.value = value }
 }
 
 extension CallHistoryActor {

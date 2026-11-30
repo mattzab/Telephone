@@ -416,8 +416,12 @@ int tsip_account_add(const tsip_account_config *config, int *account_id) {
     cfg.cred_info[0].data_type = PJSIP_CRED_DATA_PLAIN_PASSWD;
     cfg.cred_info[0].data = str(config->password);
     cfg.rtp_cfg.port = 4000;
-    if (!is_empty(config->proxy)) {
-        snprintf(proxy, sizeof(proxy), "sip:%s%s;lr", config->proxy, transport_param);
+    // Without an explicit proxy, route requests through a separately configured registrar, so that accounts whose
+    // SIP domain does not resolve (or has no SRV records) can still place calls.
+    const char *route = !is_empty(config->proxy) ? config->proxy
+                        : (config->register_with_registrar ? config->registrar : NULL);
+    if (!is_empty(route)) {
+        snprintf(proxy, sizeof(proxy), "sip:%s%s;lr", route, transport_param);
         cfg.proxy_cnt = 1;
         cfg.proxy[0] = str(proxy);
     }

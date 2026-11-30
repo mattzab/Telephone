@@ -99,7 +99,7 @@ typedef struct {
     const char *realm;               // nullable, defaults to "*"
     const char *username;            // authentication user name; defaults to user
     const char *password;            // nullable
-    const char *proxy;               // nullable, host[:port]
+    const char *proxy;               // nullable, host[:port]; defaults to registrar when that is set
     int transport;                   // tsip_transport
     unsigned reregistration_time;    // seconds, 0 uses the PJSIP default
     int register_with_registrar;     // 0 for local (registrar-less) accounts
