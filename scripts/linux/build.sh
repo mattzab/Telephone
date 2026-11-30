@@ -50,5 +50,6 @@ if [ -n "$INSTALL_PREFIX" ]; then
         "$INSTALL_PREFIX/share/applications/com.tlphn.Telephone.desktop"
     install -Dm644 Linux/Resources/com.tlphn.Telephone.svg \
         "$INSTALL_PREFIX/share/icons/hicolor/scalable/apps/com.tlphn.Telephone.svg"
+    scripts/linux/install-tray-icons.sh "$INSTALL_PREFIX/share/icons"
     echo "Installed into $INSTALL_PREFIX"
 fi

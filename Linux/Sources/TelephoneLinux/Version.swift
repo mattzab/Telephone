@@ -9,4 +9,4 @@
 //
 
 /// Version reported by `telephone --version`. Release builds keep it in step with the git tag.
-let telephoneLinuxVersion = "0.1.1"
+let telephoneLinuxVersion = "0.1.2"

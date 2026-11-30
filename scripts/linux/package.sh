@@ -42,6 +42,7 @@ T="$WORK/tarball/$TARNAME"
 install -Dm755 "$WORK/telephone" "$T/bin/telephone"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.desktop "$T/share/applications/com.tlphn.Telephone.desktop"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.svg "$T/share/icons/hicolor/scalable/apps/com.tlphn.Telephone.svg"
+scripts/linux/install-tray-icons.sh "$T/share/icons"
 install -Dm644 LICENSE "$T/LICENSE"
 cat > "$T/README.txt" <<TXT
 Telephone $VERSION for Linux (amd64)
@@ -74,6 +75,7 @@ APPDIR="$WORK/AppDir"
 install -Dm755 "$WORK/telephone" "$APPDIR/usr/bin/telephone"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.desktop "$APPDIR/usr/share/applications/com.tlphn.Telephone.desktop"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/com.tlphn.Telephone.svg"
+scripts/linux/install-tray-icons.sh "$APPDIR/usr/share/icons"
 
 export PATH="$TOOLS:$PATH" DEPLOY_GTK_VERSION=4 NO_STRIP=1
 "$TOOLS/linuxdeploy-x86_64.AppImage" --appdir "$APPDIR" \

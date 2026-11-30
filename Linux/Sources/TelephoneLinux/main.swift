@@ -28,6 +28,8 @@ struct Options {
     var hangUpAfter: Double?
     var logLevel: UInt32 = 4
     var consoleLogLevel: UInt32 = 0
+    var startsHidden = false
+    var usesTray = true
 
     static func parse(_ arguments: [String]) -> Options {
         var options = Options()
@@ -50,6 +52,10 @@ struct Options {
                 options.logLevel = iterator.next().flatMap(UInt32.init) ?? 4
             case "--verbose":
                 options.consoleLogLevel = 4
+            case "--hidden", "--background":
+                options.startsHidden = true
+            case "--no-tray":
+                options.usesTray = false
             case "--version":
                 print("Telephone for Linux \(telephoneLinuxVersion)")
                 exit(0)
@@ -65,6 +71,9 @@ struct Options {
                   --hang-up-after S  Hang up outgoing calls S seconds after they are answered
                   --log-level N      PJSIP log file level, 1-6 (default 4: includes SIP messages)
                   --verbose          Also print the PJSIP log, with SIP messages, to stderr
+                  --hidden           Start in the system tray without showing the window
+                                     (shows the window anyway if there is no tray)
+                  --no-tray          Don't add a tray icon; closing the window quits
                   --version          Print the version
                 """)
                 exit(0)
@@ -87,12 +96,17 @@ final class TelephoneApplication {
     private var callWindows: [CallWindow] = []
     private var accountWindow: AccountWindow?
     private var audioWindow: AudioWindow?
+    private let tray = Tray()
+    private var isOffline = false
 
     init(options: Options) {
         self.options = options
         application = gtk_application_new("com.tlphn.Telephone", G_APPLICATION_NON_UNIQUE)!
         onSignal(raw(application), "activate") { [weak self] in self?.activate() }
-        onSignal(raw(application), "shutdown") { [weak self] in self?.controller?.stop() }
+        onSignal(raw(application), "shutdown") { [weak self] in
+            self?.controller?.stop()
+            self?.tray.stop()
+        }
     }
 
     func run() -> Int32 {
@@ -120,7 +134,10 @@ final class TelephoneApplication {
         window.onShowAccount = { [weak self] in self?.showAccount() }
         window.onShowAudio = { [weak self] in self?.showAudio() }
 
-        controller.onAccountsChange = { [weak self] in self?.mainWindow?.updateAccountStatus() }
+        controller.onAccountsChange = { [weak self] in
+            self?.mainWindow?.updateAccountStatus()
+            self?.updateTray()
+        }
         controller.onHistoryChange = { [weak self] records in self?.mainWindow?.updateHistory(records) }
         controller.onIncomingCall = { [weak self] call in self?.showIncoming(call) }
 
@@ -133,7 +150,17 @@ final class TelephoneApplication {
             window.showError("\(error)")
         }
         window.updateAccountStatus()
-        window.present()
+        setUpTray(for: window)
+        if options.startsHidden && options.usesTray {
+            // The tray host answers asynchronously; if none shows up, don't leave an invisible process.
+            after(3000) { [weak self] in
+                guard let self, !self.tray.isAvailable, !self.isVisible(window) else { return }
+                fputs("Telephone: no system tray found; showing the window\n", stderr)
+                window.present()
+            }
+        } else {
+            window.present()
+        }
 
         if controller.primaryConfiguration == nil && options.callOnStart == nil {
             after(300) { [weak self] in self?.showAccount() }
@@ -142,6 +169,91 @@ final class TelephoneApplication {
             window.setDestination(destination)
             after(500) { [weak self] in self?.call(destination) }
         }
+    }
+
+    // MARK: Tray
+
+    private func setUpTray(for window: MainWindow) {
+        guard options.usesTray else { return }
+        tray.onEvent = { [weak self] event in self?.handleTray(event) }
+        tray.onAvailabilityChange = { [weak self] available in
+            guard let self, let window = self.mainWindow else { return }
+            print("Telephone: tray icon \(available ? "shown" : "gone")")
+            // The tray went away while the window was hidden: bring the window back.
+            if !available && !self.isVisible(window) { window.present() }
+        }
+        tray.start()
+        updateTray()
+        // With a tray, closing the main window hides it; Telephone stays registered and incoming calls still
+        // pop up their call window. Without one, closing quits as before.
+        onBoolSignal(raw(window.window), "close-request") { [weak self] in
+            guard let self, self.tray.isAvailable else { return false }
+            gtk_widget_set_visible(window.window, gFalse)
+            return true
+        }
+    }
+
+    private func isVisible(_ window: MainWindow) -> Bool {
+        gtk_widget_get_visible(window.window) != 0
+    }
+
+    private func handleTray(_ event: Tray.Event) {
+        guard let window = mainWindow else { return }
+        switch event {
+        case .activate:
+            if isVisible(window) && gtk_window_is_active(gcast(raw(window.window))) != 0 {
+                gtk_widget_set_visible(window.window, gFalse)
+            } else {
+                window.present()
+            }
+        case .show:
+            window.present()
+        case .toggleOnline:
+            guard let account = controller.account else { return }
+            do {
+                if isOffline {
+                    isOffline = false
+                    try account.reregister()
+                } else {
+                    isOffline = true
+                    try account.unregister()
+                }
+            } catch {
+                window.showError("\(error)")
+            }
+            updateTray()
+        case .toggleAutostart:
+            do {
+                try Autostart.setEnabled(!Autostart.isEnabled)
+            } catch {
+                window.showError("Could not change Start at Login: \(error)")
+            }
+            updateTray()
+        case .quit:
+            callWindows.forEach { $0.call.hangUp() }
+            g_application_quit(gcast(raw(application)))
+        }
+    }
+
+    private func updateTray() {
+        guard options.usesTray, let controller else { return }
+        let status: String
+        var canToggle = false
+        if !controller.agent.isStarted {
+            status = "SIP is not running"
+        } else if let account = controller.account {
+            canToggle = account.configuration.registers
+            switch account.registration {
+            case .registered: status = "\(account.sipAddress): Online"
+            case .registering: status = "\(account.sipAddress): Connecting…"
+            case let .failed(code, reason): status = "\(account.sipAddress): \(reason.isEmpty ? "Failed" : reason) (\(code))"
+            case .unregistered:
+                status = account.configuration.registers ? "\(account.sipAddress): Offline" : "\(account.sipAddress): Ready"
+            }
+        } else {
+            status = "No account"
+        }
+        tray.update(status: status, showsOnlineItem: canToggle, isOnline: !isOffline, autostart: Autostart.isEnabled)
     }
 
     private func call(_ destination: String) {

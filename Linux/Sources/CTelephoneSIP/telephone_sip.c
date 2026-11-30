@@ -477,6 +477,10 @@ int tsip_account_add(const tsip_account_config *config, int *account_id) {
     cfg.use_srtp = config->transport == TSIP_TRANSPORT_TLS ? PJMEDIA_SRTP_MANDATORY : PJMEDIA_SRTP_DISABLED;
     cfg.allow_contact_rewrite = PJ_TRUE;
     cfg.allow_via_rewrite = PJ_TRUE;
+    // Behind NAT, advertise the public address the registrar saw (from the REGISTER response's Via) in SDP when
+    // STUN isn't configured. Otherwise a PBX that doesn't do symmetric RTP (Asterisk chan_sip nat=no, the default
+    // on many FreePBX extensions) sends our audio to a private LAN address and the call has no sound.
+    cfg.allow_sdp_nat_rewrite = PJ_TRUE;
 
     pjsua_acc_id acc = PJSUA_INVALID_ID;
     pj_status_t status = pjsua_acc_add(&cfg, PJ_FALSE, &acc);

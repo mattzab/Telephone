@@ -42,9 +42,10 @@ def sdp(kind):
             lines += ["m=video 40002 RTP/AVP 99", "a=rtpmap:99 H264/90000", "a=sendrecv"]
     return "\r\n".join(lines) + "\r\n"
 
-def request(method, uri, number, body="", extra=(), to_tag=""):
+def request(method, uri, number, body="", extra=(), to_tag="", branch=None):
+    branch = branch or f"z9hG4bK{random.getrandbits(48):x}"
     headers = [f"{method} {uri} SIP/2.0",
-               f"Via: SIP/2.0/UDP {me}:{my_port};rport;branch=z9hG4bK{random.getrandbits(48):x}",
+               f"Via: SIP/2.0/UDP {me}:{my_port};rport;branch={branch}",
                "Max-Forwards: 70",
                f'From: "Zendesk" <sip:5551234@{me}:{my_port}>;tag={from_tag}',
                f"To: <sip:{a.user}@{host}:{port}>{';tag=' + to_tag if to_tag else ''}",
@@ -65,7 +66,8 @@ def fail(reason):
     print("FAIL:", reason); sys.exit(1)
 
 invite_body = "" if a.sdp == "none" else sdp(a.sdp)
-request("INVITE", ruri, cseq, invite_body, a.header)
+invite_branch = f"z9hG4bK{random.getrandbits(48):x}"
+request("INVITE", ruri, cseq, invite_body, a.header, branch=invite_branch)
 print(f"INVITE sent: sdp={a.sdp} headers={a.header} early_update={a.early_update}")
 
 deadline = time.time() + a.timeout
@@ -110,6 +112,19 @@ while time.time() < deadline:
         fail(f"rejected: {first}")
 
 if not answered:
+    # Give up like a PBX does: CANCEL the INVITE and ACK the 487.
+    request("CANCEL", ruri, cseq, branch=invite_branch)
+    end = time.time() + 5
+    while time.time() < end:
+        try:
+            data, _ = sock.recvfrom(65535)
+        except socket.timeout:
+            continue
+        text = data.decode(errors="replace")
+        if text.startswith("SIP/2.0 487"):
+            request("ACK", ruri, cseq, "", (), re.search(r"tag=([^;>\s]+)", header(text, "To")).group(1), branch=invite_branch)
+            print("  -> CANCEL, <- 487, -> ACK")
+            break
     fail("no 200 OK within %ss" % a.timeout)
 time.sleep(1)
 request("BYE", target, cseq + 2, "", (), to_tag)

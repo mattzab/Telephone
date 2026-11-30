@@ -7,14 +7,15 @@
 #   2. The same through a Local channel to 1003, whose endpoint uses 100rel=required, session timers,
 #      ICE, rtcp-mux, optimistic SDES-SRTP, Opus/G.722 first, and gets Call-Info/Alert-Info auto-answer
 #      headers.
-#   3. INVITEs in the shapes PBXs send straight to the agent phone: late offer (no SDP), ulaw-only with
+#   3. AMI Originate over legacy chan_sip (peer 6330 set up like a FreePBX SIP extension with nat=no).
+#   4. INVITEs in the shapes PBXs send straight to the agent phone: late offer (no SDP), ulaw-only with
 #      ptime, audio+video, many codecs, an UPDATE while ringing, and auto-answer headers.
 #
 # It also checks that the PJSIP log (with SIP messages) is written while Telephone runs.
 #
 #   scripts/linux/e2e-asterisk-test.sh [path/to/telephone]
 #
-# Needs: asterisk (with chan_pjsip), xvfb (Xvfb), python3.
+# Needs: asterisk (with chan_pjsip and chan_sip), xvfb (Xvfb), python3.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -32,7 +33,7 @@ cleanup() {
     wait 2>/dev/null || true
     if [ "$FAILED" = 1 ]; then
         echo "--- Asterisk log"; tail -n 60 "$WORK/log/messages" 2>/dev/null || true
-        for phone in 1001 1002 1003; do
+        for phone in 1001 1002 1003 6330 6331; do
             echo "--- Telephone $phone"; tail -n 20 "$WORK/$phone.log" 2>/dev/null || true
             echo "--- Telephone $phone PJSIP log (last SIP messages)"; tail -n 80 "$WORK/$phone/data/telephone.log" 2>/dev/null || true
         done
@@ -64,10 +65,10 @@ Xvfb "$DISPLAY_NUMBER" -screen 0 1280x800x24 > "$WORK/xvfb.log" 2>&1 & PIDS+=($!
 sleep 1
 export DISPLAY="$DISPLAY_NUMBER" GDK_BACKEND=x11 GTK_A11Y=none NO_AT_BRIDGE=1
 
-phone() { # extension port
+phone() { # extension port [registrar]
     mkdir -p "$WORK/$1"
     cat > "$WORK/$1/accounts.json" <<JSON
-[{"uuid":"PHONE-$1","isEnabled":true,"fullName":"Phone $1","sipAddress":"$1@127.0.0.1","registrar":"127.0.0.1:5062",
+[{"uuid":"PHONE-$1","isEnabled":true,"fullName":"Phone $1","sipAddress":"$1@127.0.0.1","registrar":"${3:-127.0.0.1:5062}",
   "username":"","password":"secret","proxy":"","transport":"udp","reregistrationTime":300,"registers":true}]
 JSON
     "$BIN" --config-dir "$WORK/$1" --null-audio --port "$2" --auto-answer > "$WORK/$1.log" 2>&1 & PIDS+=($!)
@@ -75,6 +76,8 @@ JSON
 phone 1001 15201
 phone 1002 15202
 phone 1003 15203
+phone 6330 15204 127.0.0.1:5063
+phone 6331 15205 127.0.0.1:5063
 
 for _ in $(seq 1 30); do
     [ "$(ast "pjsip show contacts" | grep -c 'Contact:  100[123]/')" = 3 ] && break
@@ -83,6 +86,14 @@ done
 ast "pjsip show contacts" | grep 'Contact:  100' || true
 [ "$(ast "pjsip show contacts" | grep -c 'Contact:  100[123]/')" = 3 ] \
     || { FAILED=1; echo "FAIL: not all phones registered with Asterisk" >&2; exit 1; }
+
+for _ in $(seq 1 30); do
+    [ "$(ast "sip show peers" | grep -c '^633[01]/.* OK ')" = 2 ] && break
+    sleep 1
+done
+ast "sip show peers" | grep '^633' || true
+[ "$(ast "sip show peers" | grep -c '^633[01]/.* OK ')" = 2 ] \
+    || { FAILED=1; echo "FAIL: not all phones registered with chan_sip" >&2; exit 1; }
 
 run() { # description command...
     echo "== $1"; shift
@@ -94,6 +105,9 @@ run "Click-to-call: originate to agent 1001, then dial customer 1002" \
     python3 "$E2E/ami_originate.py" --channel PJSIP/1001 --exten 1002 --customer PJSIP/1002
 run "Click-to-call through a Local channel to agent 1003 (picky PBX, auto-answer headers)" \
     python3 "$E2E/ami_originate.py" --channel Local/1003@agents --exten 1002 --customer PJSIP/1002
+
+run "Click-to-call over legacy chan_sip: originate SIP/6330 (nat=no, defaultuser 6321), then dial SIP/6331" \
+    python3 "$E2E/ami_originate.py" --channel SIP/6330 --exten 6331 --customer SIP/6331
 
 for shape in "--sdp offer" "--sdp none" "--sdp ulaw-ptime" "--sdp video" "--sdp many" "--early-update"; do
     # shellcheck disable=SC2086

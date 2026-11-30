@@ -86,6 +86,42 @@ a number or SIP address and press **Call**, or click a recent call.
 Drag the call window small and it turns into just a Hang Up button, with
 the caller and call time in its title bar.
 
+### Tray icon and running in the background
+
+When your desktop has a system tray, Telephone adds an icon to it:
+
+![Tray menu](docs/linux/tray-menu.png)
+
+* Closing the main window hides it. Telephone keeps running and stays
+  registered, so incoming calls still ring and open the call window.
+* Left-click the icon to show or hide the window.
+* The menu has **Show Telephone**, your registration status, **Go
+  Offline / Go Online**, **Start at Login**, and **Quit**. Quit unregisters
+  and exits.
+* **Start at Login** adds `~/.config/autostart/com.tlphn.Telephone.desktop`,
+  which starts Telephone in the tray (`telephone --hidden`). Uncheck it to
+  remove the entry.
+
+If there's no tray, closing the window quits Telephone as before, so you
+aren't left with an invisible process. `--hidden` also shows the window
+when no tray turns up within a few seconds.
+
+The icon is a StatusNotifierItem (the freedesktop/KDE tray protocol, with a
+D-Bus menu). Desktop support:
+
+| Desktop | Tray |
+| --- | --- |
+| KDE Plasma 5/6, XFCE 4.16+, Cinnamon, MATE, Budgie, LXQt | Built in |
+| Ubuntu (GNOME with the Ubuntu AppIndicators extension, on by default) | Built in |
+| Plain GNOME (Fedora, Debian, Arch, ...) | Install and enable the [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) extension (`gnome-shell-extension-appindicator` in most distros), then log out and back in |
+| i3, sway and other tiling WMs | Works with a bar that hosts StatusNotifierItems (waybar, i3bar via snixembed, ...) |
+
+Tested so far: XFCE 4.20's panel (icon, menu, left-click, hiding on close
+and Quit, all checked by hand), and an automated test against a minimal
+StatusNotifierWatcher (`scripts/linux/e2e-tray-test.sh`, run in CI). The
+other desktops implement the same protocol but haven't been tried yet.
+Reports are welcome.
+
 Command line:
 
     telephone [options] [sip:URI | tel:NUMBER]
@@ -96,6 +132,8 @@ Command line:
       --call URI         Place a call after starting
       --verbose          Also print the PJSIP log, with SIP messages, to the console
       --log-level N      PJSIP log file detail, 1-6 (default 4: includes SIP messages)
+      --hidden           Start in the tray without showing the window
+      --no-tray          Don't add a tray icon; closing the window quits
       --version          Print the version
 
 See `telephone --help` for the rest of the testing options.
@@ -120,11 +158,20 @@ Add `--log-level 5` for more detail. If Telephone can't answer a call (for
 example, when the PBX insists on SRTP), the call window shows the reason,
 and the reason is also written to the log.
 
-On an Asterisk (chan_pjsip) server, the matching view is:
+On an Asterisk server with chan_pjsip, the matching view is:
 
     asterisk -rx "pjsip set logger on"     # then reproduce, and read the Asterisk console or full log
     asterisk -rx "pjsip show endpoint 1001"
     asterisk -rx "pjsip show contacts"
+
+On older Asterisk/FreePBX extensions that use chan_sip (`pjsip` commands
+don't exist), use `sip set debug peer 6330`, `sip show peer 6330` and
+`sip show peers` instead.
+
+Behind a home router (NAT), Telephone advertises the public address the
+PBX saw it register from in its call SDP. Without that, a PBX that doesn't
+do symmetric RTP (chan_sip `nat=no`) would send your audio to a private LAN
+address. If you use a STUN server, it takes precedence.
 
 Check that the extension has exactly one contact, meaning Telephone isn't
 running twice. Also check that the endpoint doesn't require encryption:
@@ -161,8 +208,11 @@ Other scripts:
 * `scripts/linux/e2e-asterisk-test.sh` registers three instances with a
   local Asterisk and tests click-to-call dialing. It covers AMI Originate
   to an agent phone, which then has to ring the customer; auto-answer
-  headers; and the INVITE shapes PBXs send (needs `asterisk`, `xvfb` and
-  `python3`).
+  headers; legacy `chan_sip`; and the INVITE shapes PBXs send (needs
+  `asterisk`, `xvfb` and `python3`).
+* `scripts/linux/e2e-tray-test.sh` tests the tray icon and running in the
+  background against a test tray host (needs `asterisk`, `xvfb`, `openbox`,
+  `wmctrl`, `xdotool`, `dbus` and `python3-gi`).
 
 ### Layout
 

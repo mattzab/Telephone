@@ -98,6 +98,11 @@ package.targets += [
         cSettings: [.unsafeFlags(["-Wno-deprecated-declarations"])]
     ),
     .target(
+        name: "CTelephoneTray",
+        dependencies: ["CGtk"],
+        path: "Linux/Sources/CTelephoneTray"
+    ),
+    .target(
         name: "TelephoneLinuxCore",
         dependencies: ["CTelephoneSIP", "Domain", "UseCases"],
         path: "Linux/Sources/TelephoneLinuxCore",
@@ -105,7 +110,7 @@ package.targets += [
     ),
     .executableTarget(
         name: "TelephoneLinux",
-        dependencies: ["TelephoneLinuxCore", "CGtk", "Domain", "UseCases"],
+        dependencies: ["TelephoneLinuxCore", "CGtk", "CTelephoneTray", "Domain", "UseCases"],
         path: "Linux/Sources/TelephoneLinux",
         swiftSettings: linuxSwiftSettings
     ),

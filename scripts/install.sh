@@ -23,6 +23,8 @@ APPIMAGE="$BIN_DIR/Telephone.AppImage"
 LAUNCHER="$BIN_DIR/telephone"
 DESKTOP_FILE="$PREFIX/share/applications/$APP_ID.desktop"
 ICON_FILE="$PREFIX/share/icons/hicolor/scalable/apps/$APP_ID.svg"
+TRAY_ICON_FILE="$PREFIX/share/icons/hicolor/scalable/apps/$APP_ID-tray.svg"
+AUTOSTART_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$APP_ID.desktop"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -39,7 +41,7 @@ case "${1:-}" in
 esac
 
 if [ "${1:-}" = "--uninstall" ]; then
-    rm -f "$APPIMAGE" "$LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
+    rm -f "$APPIMAGE" "$LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE" "$TRAY_ICON_FILE" "$AUTOSTART_FILE"
     refresh_menus
     say "Removed Telephone. Your accounts and call history are still in ~/.config/telephone and ~/.local/share/telephone."
     exit 0
@@ -97,6 +99,7 @@ fi
 RAW="https://raw.githubusercontent.com/$REPO/$TAG/Linux/Resources"
 fetch "$RAW/$APP_ID.svg" "$TMP/icon.svg"
 fetch "$RAW/$APP_ID.desktop" "$TMP/app.desktop"
+fetch "$RAW/$APP_ID-tray.svg" "$TMP/tray.svg" 2>/dev/null || true
 
 mkdir -p "$BIN_DIR" "$(dirname "$DESKTOP_FILE")" "$(dirname "$ICON_FILE")"
 install -m 755 "$TMP/Telephone.AppImage" "$APPIMAGE"
@@ -115,6 +118,7 @@ chmod 755 "$LAUNCHER"
 # Desktop sessions often don't have ~/.local/bin on PATH, so point the menu entry at it directly.
 sed "s|^Exec=telephone|Exec=$LAUNCHER|" "$TMP/app.desktop" > "$DESKTOP_FILE"
 install -m 644 "$TMP/icon.svg" "$ICON_FILE"
+[ ! -s "$TMP/tray.svg" ] || install -m 644 "$TMP/tray.svg" "$TRAY_ICON_FILE"
 refresh_menus
 
 say "Installed Telephone $TAG:"

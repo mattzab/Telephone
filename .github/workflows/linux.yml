@@ -20,7 +20,8 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential pkg-config curl ca-certificates python3 \
             libgtk-4-dev libasound2-dev libopus-dev libssl-dev uuid-dev \
-            xvfb imagemagick kamailio asterisk
+            xvfb imagemagick kamailio asterisk \
+            openbox wmctrl xdotool dbus dbus-x11 python3-gi gir1.2-glib-2.0 x11-utils
 
       - name: Cache PJSIP
         uses: actions/cache@v4
@@ -45,6 +46,9 @@ jobs:
       - name: End-to-end click-to-call test (Asterisk AMI Originate, auto-answer headers, PBX INVITE shapes)
         run: scripts/linux/e2e-asterisk-test.sh
 
+      - name: End-to-end tray test (StatusNotifierItem, hide on close, background calls, Quit)
+        run: scripts/linux/e2e-tray-test.sh "" tray-shots
+
       - name: Upload binary and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,4 +57,5 @@ jobs:
           path: |
             .build/release/telephone
             e2e-call.png
+            tray-shots/
           if-no-files-found: warn
