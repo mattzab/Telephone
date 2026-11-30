@@ -35,9 +35,17 @@ final class CallWindow {
     private var holdButton: Widget!
     private var keypadButton: Widget!
     private var keypad: Widget!
+    private var avatar: Widget!
+    private var controls: Widget!
+    private var content: Widget!
+    /// Widgets hidden in the compact layout.
+    private var fullOnly: [Widget] = []
+    private(set) var isCompact = false
+    private var lastSize: (Int32, Int32) = (0, 0)
     private var observer: UUID?
     private var isUpdatingToggles = false
     private var isClosed = false
+    private var isClosing = false
     var onClose: ((CallWindow) -> Void)?
 
     init(call: SIPCall, application: UnsafeMutablePointer<GtkApplication>?) {
@@ -66,7 +74,7 @@ final class CallWindow {
     }
 
     private func build() {
-        let avatar = label(String(call.remote.displayString.prefix(1)).uppercased(), classes: ["avatar"])
+        avatar = label(String(call.remote.displayString.prefix(1)).uppercased(), classes: ["avatar"])
         gtk_widget_set_halign(avatar, GTK_ALIGN_CENTER)
 
         answerButton = button("Answer", classes: ["call-button", "answer"]) { [weak self] in self?.call.answer() }
@@ -83,9 +91,9 @@ final class CallWindow {
         }
         keypadButton = toggleButton("Keypad", classes: ["circular-toggle"]) { [weak self] active in
             guard let self else { return }
-            setVisible(self.keypad, active)
+            setVisible(self.keypad, active && !self.isCompact)
         }
-        let controls = hbox(spacing: 8, [muteButton, holdButton, keypadButton])
+        controls = hbox(spacing: 8, [muteButton, holdButton, keypadButton])
         gtk_widget_set_halign(controls, GTK_ALIGN_CENTER)
 
         keypad = makeKeypad { [weak self] digit in self?.call.sendDTMF(digit) }
@@ -95,9 +103,26 @@ final class CallWindow {
         gtk_box_set_homogeneous(gcast(raw(actions)), gTrue)
 
         let spacer = expand(vbox(), horizontal: true, vertical: true)
-        let content = vbox(spacing: 10, [avatar, nameLabel, addressLabel, statusLabel, controls, keypad, spacer, actions])
+        content = vbox(spacing: 10, [avatar, nameLabel, addressLabel, statusLabel, controls, keypad, spacer, actions])
         setMargins(content, 18)
-        setChild(window, content)
+        fullOnly = [avatar, nameLabel, addressLabel, statusLabel, controls]
+
+        // The scrolled window (with external scrolling policies, so no scroll bars) lets the window shrink below the
+        // full layout's minimum size; the layout then switches to compact (see `updateLayout`).
+        let scroller = gtk_scrolled_window_new()!
+        gtk_scrolled_window_set_policy(gcast(raw(scroller)), GTK_POLICY_EXTERNAL, GTK_POLICY_EXTERNAL)
+        gtk_scrolled_window_set_propagate_natural_width(gcast(raw(scroller)), gTrue)
+        gtk_scrolled_window_set_propagate_natural_height(gcast(raw(scroller)), gTrue)
+        gtk_scrolled_window_set_child(gcast(raw(scroller)), content)
+        setChild(window, scroller)
+        gtk_widget_set_size_request(window, CallWindow.minimumWidth, CallWindow.minimumHeight)
+        onSignal1(raw(window), "notify::default-width") { [weak self] _ in self?.updateLayout() }
+        onSignal1(raw(window), "notify::default-height") { [weak self] _ in self?.updateLayout() }
+        every(150) { [weak self] in
+            guard let self, !self.isClosed else { return false }
+            self.updateLayout()
+            return true
+        }
 
         onBoolSignal(raw(window), "close-request") { [weak self] in
             guard let self else { return false }
@@ -111,9 +136,61 @@ final class CallWindow {
         TelephoneLinux.present(window)
     }
 
+    // MARK: Compact layout
+
+    /// Smallest window size: room for just the Hang Up (or Answer/Decline) button.
+    static let minimumWidth: Int32 = 120
+    static let minimumHeight: Int32 = 56
+    /// Below either of these the window switches to the compact, button-only layout.
+    static let compactWidth: Int32 = 250
+    static let compactHeight: Int32 = 330
+
+    private var currentSize: (Int32, Int32) {
+        var width: Int32 = 0, height: Int32 = 0
+        gtk_window_get_default_size(gcast(raw(window)), &width, &height)
+        let allocatedWidth = gtk_widget_get_width(window), allocatedHeight = gtk_widget_get_height(window)
+        return (allocatedWidth > 0 ? allocatedWidth : width, allocatedHeight > 0 ? allocatedHeight : height)
+    }
+
+    private func updateLayout() {
+        let size = currentSize
+        guard size != lastSize else { return }
+        lastSize = size
+        let compact = size.0 < CallWindow.compactWidth || size.1 < CallWindow.compactHeight
+        setCompact(compact)
+        // Drop the avatar first when the window is short but not yet compact.
+        if !compact { setVisible(avatar, size.1 >= 400) }
+    }
+
+    func setCompact(_ compact: Bool) {
+        guard compact != isCompact else { return }
+        isCompact = compact
+        fullOnly.forEach { setVisible($0, !compact) }
+        setVisible(keypad, !compact && isActive(keypadButton) && call.isConnected)
+        setMargins(content, compact ? 4 : 18)
+        gtk_box_set_spacing(gcast(raw(content)), compact ? 0 : 10)
+        for button in [answerButton!, hangUpButton!] {
+            gtk_widget_set_vexpand(button, compact ? gTrue : gFalse)
+            if compact {
+                gtk_widget_add_css_class(button, "compact")
+            } else {
+                gtk_widget_remove_css_class(button, "compact")
+            }
+        }
+        updateTitle()
+    }
+
+    /// In the compact layout the remote party and call status move to the title bar.
+    private func updateTitle() {
+        let base = call.isIncoming ? "Incoming Call" : "Call"
+        let title = isCompact ? "\(call.remote.displayString) — \(call.statusText)" : base
+        gtk_window_set_title(gcast(raw(window)), title)
+    }
+
     private func update() {
         guard !isClosed else { return }
         setText(statusLabel, call.statusText)
+        if isCompact { updateTitle() }
         setVisible(answerButton, call.isRinging)
         gtk_button_set_label(gcast(raw(hangUpButton)), call.isRinging ? "Decline" : "Hang Up")
         let connected = call.isConnected
@@ -126,6 +203,8 @@ final class CallWindow {
         setActive(holdButton, call.isOnLocalHold)
         isUpdatingToggles = false
         if call.state == .disconnected {
+            guard !isClosing else { return }
+            isClosing = true
             setVisible(keypad, false)
             setSensitive(keypadButton, false)
             after(2500) { [weak self] in self?.close() }

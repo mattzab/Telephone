@@ -212,6 +212,7 @@ button.call { min-width: 72px; font-weight: bold; }
 button.suggested-action.call, button.answer { background: #2ec27e; color: white; }
 button.hangup { background: #e01b24; color: white; }
 button.call-button { min-height: 44px; font-weight: bold; border-radius: 22px; }
+button.call-button.compact { min-height: 32px; min-width: 0; padding: 4px 8px; border-radius: 10px; }
 button.key { min-height: 52px; border-radius: 12px; padding: 2px; }
 .key-digit { font-size: 20px; font-weight: 600; }
 .key-letters { font-size: 9px; letter-spacing: 1px; opacity: 0.6; }
