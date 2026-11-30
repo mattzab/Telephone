@@ -35,6 +35,7 @@ PORT=15211
 
 cleanup() {
     for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+    stop_phones 2>/dev/null || true
     "$ASTERISK" -C "$WORK/etc/asterisk.conf" -rx "core stop now" >/dev/null 2>&1 || true
     wait 2>/dev/null || true
     if [ "$FAILED" = 1 ]; then
@@ -90,7 +91,9 @@ start_phone() { # extra args...
     RUN=$((RUN + 1))
     "$BIN" --config-dir "$WORK/cfg" --null-audio --port $PORT "$@" > "$WORK/telephone-$RUN.log" 2>&1 & PHONE=$!; PIDS+=($PHONE)
 }
-alive() { kill -0 "$PHONE" 2>/dev/null; }
+# Match on the command line too: with an AppImage, $PHONE is the AppImage runtime and Telephone is its child.
+alive() { kill -0 "$PHONE" 2>/dev/null || pgrep -f -- "--config-dir $WORK/cfg" >/dev/null; }
+stop_phones() { pkill -TERM -f -- "--config-dir $WORK/cfg" 2>/dev/null || true; kill "$PHONE" 2>/dev/null || true; }
 exited() { ! alive; }
 item() { head -n 1 "$WORK/items"; }
 has_item() { [ -s "$WORK/items" ]; }
@@ -177,7 +180,7 @@ click "Show Telephone"
 wait_for 5 main_visible || fail "Show Telephone didn't show the window"
 pass "Show Telephone"
 shot tray-show
-kill "$PHONE"; wait_for 10 exited || true
+stop_phones; wait_for 10 exited || fail "could not stop Telephone"
 
 # --- Without a tray ------------------------------------------------------------------------------
 echo "== Without a tray host"
