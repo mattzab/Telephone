@@ -32,6 +32,12 @@ refresh_menus() {
     command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
 }
 
+case "${1:-}" in
+    -h|--help) sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true; exit 0 ;;
+    ""|--uninstall) ;;
+    *) die "unknown option $1 (use --uninstall or --help)" ;;
+esac
+
 if [ "${1:-}" = "--uninstall" ]; then
     rm -f "$APPIMAGE" "$LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
     refresh_menus
@@ -53,18 +59,30 @@ else
 fi
 
 API="https://api.github.com/repos/$REPO/releases"
-if [ -n "${TELEPHONE_VERSION:-}" ]; then
-    RELEASE_JSON="$(fetch_stdout "$API/tags/$TELEPHONE_VERSION")" || die "no release tagged $TELEPHONE_VERSION in $REPO"
-else
-    # The newest release that has an AppImage, pre-releases included (/releases/latest skips them).
-    RELEASE_JSON="$(fetch_stdout "$API?per_page=20")" || die "could not list releases of $REPO"
-fi
+DOWNLOADS="https://github.com/$REPO/releases/download"
+appimage_url() { printf '%s/%s/Telephone-%s-x86_64.AppImage' "$DOWNLOADS" "$1" "${1#v}"; }
+exists() { if command -v curl >/dev/null 2>&1; then curl -fsIL -o /dev/null "$1"; else wget -q --spider "$1"; fi; }
 
-# First AppImage URL in the JSON, and the SHA256SUMS of the same release.
-URL="$(printf '%s' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*x86_64\.AppImage"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')"
-[ -n "$URL" ] || die "no x86_64 AppImage found in the releases of $REPO"
+URL=""
+if [ -n "${TELEPHONE_VERSION:-}" ]; then
+    URL="$(appimage_url "$TELEPHONE_VERSION")"
+    exists "$URL" || die "no AppImage in a release tagged $TELEPHONE_VERSION of $REPO"
+else
+    # The newest release with an AppImage, pre-releases included (/releases/latest skips
+    # them). Ask the API first; if it refuses (rate limit), walk the releases feed instead.
+    if RELEASE_JSON="$(fetch_stdout "$API?per_page=20" 2>/dev/null)"; then
+        URL="$(printf '%s' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*x86_64\.AppImage"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')"
+    fi
+    if [ -z "$URL" ]; then
+        FEED="$(fetch_stdout "https://github.com/$REPO/releases.atom")" || die "could not list releases of $REPO"
+        for tag in $(printf '%s' "$FEED" | grep -o 'releases/tag/[^"<]*' | sed 's|releases/tag/||' | head -n 10); do
+            if exists "$(appimage_url "$tag")"; then URL="$(appimage_url "$tag")"; break; fi
+        done
+    fi
+    [ -n "$URL" ] || die "no x86_64 AppImage found in the releases of $REPO"
+fi
 TAG="$(printf '%s' "$URL" | sed 's|.*/releases/download/\([^/]*\)/.*|\1|')"
-SUMS_URL="https://github.com/$REPO/releases/download/$TAG/SHA256SUMS"
+SUMS_URL="$DOWNLOADS/$TAG/SHA256SUMS"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT INT TERM

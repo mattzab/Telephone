@@ -37,7 +37,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential pkg-config curl ca-certificates python3 file patchelf git \
+            build-essential pkg-config curl ca-certificates python3 file patchelf git librsvg2-bin \
             libgtk-4-dev libasound2-dev libopus-dev libssl-dev uuid-dev librsvg2-common
 
       - name: Cache PJSIP

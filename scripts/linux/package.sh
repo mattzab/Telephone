@@ -19,6 +19,7 @@ cd "$ROOT"
 VERSION="${1:-$(git describe --tags --always 2>/dev/null || echo dev)}"
 VERSION="${VERSION#v}"
 ARCH=x86_64
+TARNAME="telephone-${VERSION%-linux}-linux-$ARCH"   # no "linux-linux" for v*-linux tags
 DIST="$ROOT/dist"
 WORK="$ROOT/.build-package"
 TOOLS="$WORK/tools"
@@ -37,7 +38,7 @@ strip -o "$WORK/telephone" "$BIN"
 echo "Binary: $(du -h "$WORK/telephone" | cut -f1)"
 
 # --- Tarball -----------------------------------------------------------------------------
-T="$WORK/tarball/telephone-$VERSION-linux-$ARCH"
+T="$WORK/tarball/$TARNAME"
 install -Dm755 "$WORK/telephone" "$T/bin/telephone"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.desktop "$T/share/applications/com.tlphn.Telephone.desktop"
 install -Dm644 Linux/Resources/com.tlphn.Telephone.svg "$T/share/icons/hicolor/scalable/apps/com.tlphn.Telephone.svg"
@@ -58,7 +59,7 @@ Install for the current user:
 
 Prefer the AppImage if you don't want to install anything: it bundles GTK too.
 TXT
-tar -C "$WORK/tarball" -czf "$DIST/telephone-$VERSION-linux-$ARCH.tar.gz" "telephone-$VERSION-linux-$ARCH"
+tar -C "$WORK/tarball" -czf "$DIST/$TARNAME.tar.gz" "$TARNAME"
 
 # --- AppImage ----------------------------------------------------------------------------
 fetch() { [ -x "$TOOLS/$1" ] || { curl -fsSL -o "$TOOLS/$1" "$2"; chmod +x "$TOOLS/$1"; }; }
@@ -90,9 +91,15 @@ for lib in libharfbuzz.so.0 libharfbuzz-subset.so.0 libfribidi.so.0 libgraphite2
     patchelf --set-rpath '$ORIGIN' "$APPDIR/usr/lib/$lib"
 done
 
+# appimagetool wants a PNG .DirIcon (file managers show it as the AppImage's icon).
+if command -v rsvg-convert >/dev/null 2>&1; then
+    rsvg-convert -w 256 -h 256 Linux/Resources/com.tlphn.Telephone.svg -o "$APPDIR/com.tlphn.Telephone.png"
+    ln -sf com.tlphn.Telephone.png "$APPDIR/.DirIcon"
+fi
+
 OUT="$DIST/Telephone-$VERSION-$ARCH.AppImage"
 rm -f "$OUT"
 ARCH=$ARCH VERSION=$VERSION "$TOOLS/appimagetool-x86_64.AppImage" --no-appstream "$APPDIR" "$OUT"
 chmod +x "$OUT"
-( cd "$DIST" && sha256sum "$(basename "$OUT")" "telephone-$VERSION-linux-$ARCH.tar.gz" > SHA256SUMS )
+( cd "$DIST" && sha256sum "$(basename "$OUT")" "$TARNAME.tar.gz" > SHA256SUMS )
 ls -lh "$DIST"
