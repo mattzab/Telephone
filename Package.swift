@@ -63,20 +63,57 @@ let package = Package(
             exclude: ["Info.plist"],
             swiftSettings: approachable
         ),
-        // A few tests live next to the production sources in the Xcode project.
+        // A few tests live next to the production sources in the Xcode project; these directories symlink to them.
         .testTarget(
             name: "DomainColocatedTests",
             dependencies: ["Domain", "DomainTestDoubles"],
-            path: "Domain",
-            sources: ["SystemAudioDevicesTests.swift"],
+            path: "Linux/Tests/DomainColocatedTests",
             swiftSettings: approachable
         ),
         .testTarget(
             name: "UseCasesColocatedTests",
             dependencies: ["UseCases", "Domain", "DomainTestDoubles", "UseCasesTestDoubles"],
-            path: "UseCases",
-            sources: ["DayChangeEventTargetsTests.swift", "NormalizedLowercasedStringTests.swift"],
+            path: "Linux/Tests/UseCasesColocatedTests",
             swiftSettings: approachable
         ),
     ]
 )
+
+#if os(Linux)
+// The Linux app: a C facade over PJSIP, a Swift SIP adapter implementing the use case protocols, and a GTK 4 GUI.
+// Build PJSIP first with scripts/linux/build-pjsip.sh, or just run scripts/linux/build.sh.
+let linuxSwiftSettings: [SwiftSetting] = [.swiftLanguageMode(.v5)]
+
+package.products += [
+    .executable(name: "telephone", targets: ["TelephoneLinux"]),
+]
+
+package.targets += [
+    .systemLibrary(name: "CPJSIP", path: "Linux/Sources/CPJSIP", pkgConfig: "libpjproject"),
+    .systemLibrary(name: "CGtk", path: "Linux/Sources/CGtk", pkgConfig: "gtk4"),
+    .target(
+        name: "CTelephoneSIP",
+        dependencies: ["CPJSIP"],
+        path: "Linux/Sources/CTelephoneSIP",
+        cSettings: [.unsafeFlags(["-Wno-deprecated-declarations"])]
+    ),
+    .target(
+        name: "TelephoneLinuxCore",
+        dependencies: ["CTelephoneSIP", "Domain", "UseCases"],
+        path: "Linux/Sources/TelephoneLinuxCore",
+        swiftSettings: linuxSwiftSettings
+    ),
+    .executableTarget(
+        name: "TelephoneLinux",
+        dependencies: ["TelephoneLinuxCore", "CGtk", "Domain", "UseCases"],
+        path: "Linux/Sources/TelephoneLinux",
+        swiftSettings: linuxSwiftSettings
+    ),
+    .testTarget(
+        name: "TelephoneLinuxCoreTests",
+        dependencies: ["TelephoneLinuxCore", "Domain", "UseCases"],
+        path: "Linux/Tests/TelephoneLinuxCoreTests",
+        swiftSettings: linuxSwiftSettings
+    ),
+]
+#endif
